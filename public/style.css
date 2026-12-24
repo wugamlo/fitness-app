@@ -19,7 +19,13 @@ body {
   min-height: 100vh;
   background: radial-gradient(ellipse at 87% 2%, #232d1e 0%, transparent 32rem), var(--paper);
 }
-header { background: #101411; border-bottom: 1px solid var(--line); }
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #101411;
+  border-bottom: 1px solid var(--line);
+}
 .shell { width: min(100% - 2rem, 940px); margin-inline: auto; }
 .masthead, nav, .row, .actions, .week { display: flex; align-items: center; gap: .75rem; }
 .masthead, .row { justify-content: space-between; }
