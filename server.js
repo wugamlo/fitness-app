@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { networkInterfaces } from 'node:os';
@@ -18,6 +18,10 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
   ['/plans.js', ['plans.js', 'text/javascript']], ['/guides.js', ['guides.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']]
 ].map(([path, [file, type]]) => [path, [readFileSync(new URL('./public/' + file, import.meta.url)), type]]));
+const poseDir = new URL('./public/poses/', import.meta.url);
+for (const file of readdirSync(poseDir).filter(file => file.endsWith('.webp'))) {
+  assets.set('/poses/' + file, [readFileSync(new URL(file, poseDir)), 'image/webp']);
+}
 
 const server = createServer(async (req, res) => {
   const json = (status, data) => {
@@ -61,7 +65,8 @@ const server = createServer(async (req, res) => {
     }
     const asset = assets.get(req.url);
     if (req.method !== 'GET' || !asset) return json(404, { error: 'Page not found' });
-    res.writeHead(200, { 'Content-Type': asset[1] + '; charset=utf-8' });
+    const type = asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1];
+    res.writeHead(200, { 'Content-Type': type });
     res.end(asset[0]);
   } catch (error) {
     console.error(error);
