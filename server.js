@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { exercises, plans } from './public/plans.js';
 
 const dataDir = process.env.FITNESS_DATA_DIR || fileURLToPath(new URL('./data/', import.meta.url));
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
@@ -21,6 +22,16 @@ const assets = new Map([
 const poseDir = new URL('./public/poses/', import.meta.url);
 for (const file of readdirSync(poseDir).filter(file => file.endsWith('.webp'))) {
   assets.set('/poses/' + file, [readFileSync(new URL(file, poseDir)), 'image/webp']);
+}
+
+function validPlanVariants(variants) {
+  const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
+  return variants === undefined || (isRecord(variants) && Object.entries(variants).every(([index, lengths]) =>
+    Object.hasOwn(plans, index) && /^\d+$/.test(index) && isRecord(lengths) &&
+    Object.entries(lengths).every(([length, items]) => ['15', '30'].includes(length) &&
+      Array.isArray(items) && items.length >= 1 && items.length <= 20 &&
+      items.every(item => item && Object.hasOwn(exercises, item.exercise) &&
+        Number.isInteger(item.count) && item.count >= 1 && item.count <= 12))));
 }
 
 const server = createServer(async (req, res) => {
@@ -55,7 +66,8 @@ const server = createServer(async (req, res) => {
       try { payload = JSON.parse(body); } catch { return json(400, { error: 'Invalid JSON.' }); }
       const { state, revision } = payload || {};
       if (!Number.isSafeInteger(revision) || !state ||
-          !['workouts', 'stats', 'equipment', 'days'].every(key => Array.isArray(state[key]))) {
+          !['workouts', 'stats', 'equipment', 'days'].every(key => Array.isArray(state[key])) ||
+          !validPlanVariants(state.planVariants)) {
         return json(400, { error: 'Invalid workout data.' });
       }
       if (!write.run(JSON.stringify(state), revision).changes) {

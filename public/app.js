@@ -27,6 +27,16 @@ const route = () => ['workouts', 'progress', 'library'].includes(location.hash.s
 const planTitle = index => state.planNames?.[index] ?? plans[index]?.title;
 const workoutTitle = workout => workout.title ?? planTitle(workout.plan);
 const setCount = log => log.items.reduce((total, item) => total + item.sets.filter(Boolean).length, 0);
+const setLabel = count => `${count} ${count === 1 ? 'set' : 'sets'}`;
+
+function emptySets(items) {
+  return items.map(({ exercise, count }) => ({ exercise, sets: Array(count).fill(null) }));
+}
+
+function builtInItems(profile, index, length) {
+  const saved = profile.planVariants?.[index]?.[length];
+  return saved ? emptySets(saved) : routine(index, length, profile.equipment);
+}
 
 function showNotice(message = '') {
   notice.textContent = message;
@@ -89,14 +99,15 @@ function trainView() {
   if (state.draft) return activeView(state.draft);
   const lastBuiltIn = state.workouts.find(workout => Number.isInteger(workout.plan));
   const index = lastBuiltIn ? (lastBuiltIn.plan + 1) % plans.length : 0;
-  const items = routine(index, minutes, state.equipment);
+  const items = builtInItems(state, index, minutes);
+  const sets = items.reduce((total, item) => total + item.sets.length, 0);
   return `<section class="hero"><p class="label">Next workout · Session ${'ABC'[index]}</p>
-    <h1>${escape(planTitle(index))}</h1><p>Upper-body strength with a short core block.</p>
-    <div class="actions">${[15, 30].map(time => `<button data-action="duration" data-value="${time}" aria-pressed="${minutes === time}">${time} min</button>`).join('')}</div>
+    <h1>${escape(planTitle(index))}</h1><p>${items.length} ${items.length === 1 ? 'exercise' : 'exercises'} · ${setLabel(sets)}</p>
+    <div class="actions duration-group" role="group" aria-label="Workout length">${[15, 30].map(time => `<button data-action="duration" data-value="${time}" aria-pressed="${minutes === time}">${time} min</button>`).join('')}</div>
     <div class="actions"><button data-action="start" data-value="${index}">Start workout →</button></div></section>
     ${weekView()}
-    <section class="card"><h2>Workout preview</h2><p class="muted">About ${minutes} minutes including warm-up, sets and rest.</p>
-    <ul class="clean">${items.map(item => `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${item.sets.length} sets</span></li>`).join('')}</ul></section>`;
+    <section class="card"><h2>Workout preview</h2><p class="muted">${minutes}-minute target including warm-up and rest.</p>
+    <ul class="clean">${items.map(item => `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${setLabel(item.sets.length)}</span></li>`).join('')}</ul></section>`;
 }
 function guideView(id) {
   const demo = demos[id];
@@ -115,29 +126,33 @@ function poseView(id) {
     <figcaption>${label}</figcaption></figure>`).join('')}</div>`;
 }
 
-function builtInWorkouts() {
+function builtInWorkouts(openPlans) {
   return `<section class="card"><h2>Built-in sessions</h2>
-    <div class="actions" role="group" aria-label="Built-in workout length">
-    ${[15, 30].map(time => `<button class="secondary" data-action="duration" data-value="${time}" aria-pressed="${minutes === time}">${time} min</button>`).join('')}</div>
-    ${plans.map((_, index) => `<details class="built-in"><summary>Session ${'ABC'[index]} · ${escape(planTitle(index))}</summary>
-      <ul class="clean">${routine(index, minutes, state.equipment).map(item =>
-        `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${item.sets.length} sets</span></li>`).join('')}</ul>
-      <div class="actions"><button data-action="start" data-value="${index}" ${state.draft ? 'disabled' : ''}>Start ${minutes}-minute session</button></div>
+    <div class="actions duration-group" role="group" aria-label="Built-in workout length">
+    ${[15, 30].map(time => `<button data-action="duration" data-value="${time}" aria-pressed="${minutes === time}">${time} min</button>`).join('')}</div>
+    ${plans.map((_, index) => `<details class="built-in" data-plan="${index}" ${openPlans.has(index) ? 'open' : ''}>
+      <summary>Session ${'ABC'[index]} · ${escape(planTitle(index))}</summary>
+      <ul class="clean">${builtInItems(state, index, minutes).map(item =>
+        `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${setLabel(item.sets.length)}</span></li>`).join('')}</ul>
+      <div class="actions">
+        <button data-action="start" data-value="${index}" ${state.draft ? 'disabled' : ''}>Start ${minutes}-minute session</button>
+        <button class="secondary" data-action="edit-plan" data-value="${index}">Edit ${minutes}-minute version</button>
+      </div>
       <form class="set single" data-form="plan-name" data-index="${index}">
         <label>Session name<input name="title" value="${escape(planTitle(index))}" maxlength="80" required></label>
         <button class="secondary">Save name</button>
       </form></details>`).join('')}</section>`;
 }
 
-function workoutsView() {
+function workoutsView(openPlans) {
   const templates = state.templates || [];
   return `<h1>My Workouts</h1>
     ${editor ? workoutEditor() : '<div class="actions"><button data-action="new-template">Create workout</button></div>'}
     ${state.draft ? '<p class="actions">A workout is in progress. <a href="#train">Go to workout</a></p>' : ''}
-    ${builtInWorkouts()}
+    ${builtInWorkouts(openPlans)}
     ${templates.map(template => `<section class="card">
       <h2>${escape(template.title)}</h2><p class="muted">${template.minutes} min target · ${template.items.length} exercises</p>
-      <ul class="clean">${template.items.map(item => `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${item.count} sets</span></li>`).join('')}</ul>
+      <ul class="clean">${template.items.map(item => `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${setLabel(item.count)}</span></li>`).join('')}</ul>
       <div class="actions">
         <button data-action="start-template" data-id="${escape(template.id)}" ${state.draft ? 'disabled' : ''}>Start workout</button>
         <button class="secondary" data-action="edit-template" data-id="${escape(template.id)}">Edit</button>
@@ -146,11 +161,13 @@ function workoutsView() {
 
 function workoutEditor() {
   const options = Object.entries(exercises).sort(([, first], [, second]) => first[0].localeCompare(second[0]));
-  return `<section class="card"><h2>${editor.id ? 'Edit workout' : 'New workout'}</h2><form data-form="template">
-    <div class="form-grid">
+  const isPlan = Number.isInteger(editor.plan);
+  const heading = isPlan ? `Edit ${editor.minutes}-minute version` : editor.id ? 'Edit workout' : 'New workout';
+  return `<section class="card workout-editor" aria-labelledby="editor-heading"><h2 id="editor-heading" tabindex="-1">${heading}</h2><form data-form="template">
+    ${isPlan ? `<p class="muted">Session ${'ABC'[editor.plan]} · ${escape(planTitle(editor.plan))}</p>` : `<div class="form-grid">
       <label>Name<input name="title" value="${escape(editor.title)}" maxlength="80" required></label>
       <label>Target minutes<input name="minutes" type="number" min="1" max="180" required value="${escape(editor.minutes)}"></label>
-    </div>
+    </div>`}
     ${editor.items.map((item, index) => `<fieldset class="template-item">
       <legend>Exercise ${index + 1}</legend>
       <div class="template-fields"><label>Movement<select name="exercise" required>
@@ -164,7 +181,7 @@ function workoutEditor() {
       </div></fieldset>`).join('')}
     <div class="actions">
       <button type="button" class="secondary" data-action="add-item" ${editor.items.length >= 20 ? 'disabled' : ''}>Add exercise</button>
-      <button>Save workout</button>
+      <button>${isPlan ? `Save ${editor.minutes}-minute version` : 'Save workout'}</button>
       <button type="button" class="secondary" data-action="close-editor">Cancel</button>
     </div></form></section>`;
 }
@@ -173,14 +190,15 @@ function updateEditor(form) {
   const data = new FormData(form);
   const counts = data.getAll('count');
   editor = {
-    ...editor, title: data.get('title'), minutes: data.get('minutes'),
+    ...editor,
+    ...(!Number.isInteger(editor.plan) && { title: data.get('title'), minutes: data.get('minutes') }),
     items: data.getAll('exercise').map((exercise, index) => ({ exercise, count: counts[index] }))
   };
 }
 
 function activeView(draft) {
   const logged = setCount(draft);
-  return `<section class="hero"><p class="label">${draft.minutes} minute workout · ${logged} ${logged === 1 ? 'set' : 'sets'} logged</p>
+  return `<section class="hero"><p class="label">${draft.minutes} minute workout · ${setLabel(logged)} logged</p>
     <h1>${escape(workoutTitle(draft))}</h1>
     <div class="metrics"><div><p>Elapsed</p><strong id="elapsed">00:00</strong></div><div><p>Rest</p><strong id="rest">—</strong></div></div>
     <div class="actions">
@@ -188,9 +206,9 @@ function activeView(draft) {
       <button data-action="rest">Set 60s rest</button>
       ${draft.restUntil || draft.restRemaining ? '<button data-action="clear-rest">Clear rest</button>' : ''}
     </div><label class="check"><input id="auto-rest" type="checkbox" ${draft.autoRest ? 'checked' : ''}> Start 60s rest after logging a set</label></section>
-    <section><p class="muted">Warm up with easy practice reps. You can alternate the first two exercises and rest as needed.</p>
+    <section><p class="muted">Warm up with easy practice reps and rest as needed.</p>
     ${draft.items.map((item, index) => exerciseCard(item, index)).join('')}</section>
-    <section class="card">${Number.isInteger(draft.plan) && draft.items.length === 5 && extraExercise(draft, state.equipment) ? '<button class="secondary" data-action="extra">Add optional exercise</button>' : ''}
+    <section class="card">${Number.isInteger(draft.plan) && !draft.customized && draft.items.length === 5 && extraExercise(draft, state.equipment) ? '<button class="secondary" data-action="extra">Add optional exercise</button>' : ''}
     <div class="actions"><button data-action="finish" ${setCount(draft) ? '' : 'disabled'}>Finish & save</button>
     <button class="secondary" data-action="discard">Discard workout</button></div></section>`;
 }
@@ -241,7 +259,7 @@ function progressView() {
     <section class="card"><h2>Exercise history</h2>${selected ? `<select id="exercise-filter" aria-label="Exercise">${used.map(id => `<option value="${id}" ${id === selected ? 'selected' : ''}>${exercises[id][0]}</option>`).join('')}</select>
       <ul class="clean">${trend.join('')}</ul>` : '<p>Log a workout to see your sets here.</p>'}</section>
     <section class="card"><h2>Workouts · ${state.workouts.length}</h2>
-      ${state.workouts.map(workout => `<details><summary>${dateLabel(workout.date)} · ${escape(workoutTitle(workout))} · ${clock(workout.duration)} · ${setCount(workout)} sets</summary>
+      ${state.workouts.map(workout => `<details><summary>${dateLabel(workout.date)} · ${escape(workoutTitle(workout))} · ${clock(workout.duration)} · ${setLabel(setCount(workout))}</summary>
       <ul class="clean">${workout.items.filter(item => item.sets.some(Boolean)).map(item => `<li><strong>${exercises[item.exercise][0]}</strong> · ${item.sets.filter(Boolean).map(set => formatSet(item.exercise, set)).join(' · ')}</li>`).join('')}</ul></details>`).join('') || '<p>Your completed workouts will appear here.</p>'}</section>`;
 }
 function libraryView() {
@@ -270,7 +288,8 @@ function render() {
     if (link.hash === '#' + page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  app.innerHTML = { train: trainView, workouts: workoutsView, progress: progressView, library: libraryView }[page]();
+  const openPlans = new Set([...app.querySelectorAll('.built-in[open]')].map(details => Number(details.dataset.plan)));
+  app.innerHTML = { train: trainView, workouts: workoutsView, progress: progressView, library: libraryView }[page](openPlans);
   updateTimers();
 }
 window.addEventListener('hashchange', () => { if (state) render(); });
@@ -305,14 +324,22 @@ app.addEventListener('submit', event => {
     }
     case 'template': {
       updateEditor(form);
-      const title = editor.title.trim();
-      if (!title) return showNotice('Enter a name for your workout.');
-      const template = {
-        id: editor.id || Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-'),
-        title, minutes: Number(editor.minutes),
-        items: editor.items.map(item => ({ exercise: item.exercise, count: Number(item.count) }))
-      };
+      const { plan, id, minutes: length } = editor;
+      const isPlan = Number.isInteger(plan);
+      const title = editor.title?.trim();
+      if (!isPlan && !title) return showNotice('Enter a name for your workout.');
+      const items = editor.items.map(item => ({ exercise: item.exercise, count: Number(item.count) }));
       return save(next => {
+        if (isPlan) {
+          next.planVariants ??= {};
+          next.planVariants[plan] ??= {};
+          next.planVariants[plan][length] = items;
+          return;
+        }
+        const template = {
+          id: id || Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-'),
+          title, minutes: Number(length), items
+        };
         next.templates ??= [];
         const index = next.templates.findIndex(item => item.id === template.id);
         if (index < 0) next.templates.push(template);
@@ -321,7 +348,10 @@ app.addEventListener('submit', event => {
         if (saved) {
           editor = null;
           render();
-          showNotice('Workout saved.');
+          if (isPlan) {
+            app.querySelector(`.built-in[data-plan="${plan}"] [data-action="edit-plan"]`)?.focus();
+          }
+          showNotice(isPlan ? `${length}-minute version saved.` : 'Workout saved.');
         }
       });
     }
@@ -361,11 +391,23 @@ app.addEventListener('click', event => {
   if (!button || busy) return;
   const value = Number(button.dataset.value);
   const action = button.dataset.action;
-  if (action === 'duration') { minutes = value; return render(); }
+  if (action === 'duration') {
+    const form = app.querySelector('[data-form="template"]');
+    if (form) updateEditor(form);
+    minutes = value;
+    render();
+    return app.querySelector(`[data-action="duration"][data-value="${value}"]`)?.focus();
+  }
   if (action === 'new-template') {
     editor = { title: '', minutes: 30, items: [{ exercise: '', count: 3 }] };
     render();
     return app.querySelector('[name="title"]').focus();
+  }
+  if (action === 'edit-plan') {
+    editor = { plan: value, minutes, items: builtInItems(state, value, minutes)
+      .map(item => ({ exercise: item.exercise, count: item.sets.length })) };
+    render();
+    return document.querySelector('#editor-heading').focus();
   }
   const template = state.templates?.find(item => item.id === button.dataset.id);
   if (action === 'edit-template' && template) {
@@ -390,7 +432,7 @@ app.addEventListener('click', event => {
   if (action === 'start-template' && !state.draft && template) {
     openExercise = 0;
     return save(next => {
-      const items = template.items.map(item => ({ exercise: item.exercise, sets: Array(item.count).fill(null) }));
+      const items = emptySets(template.items);
       next.draft = newDraft({ title: template.title, minutes: template.minutes, items });
     }).then(saved => { if (saved) location.hash = 'train'; });
   }
@@ -402,7 +444,7 @@ app.addEventListener('click', event => {
     switch (action) {
       case 'start':
         if (!draft) next.draft = newDraft({ plan: value, title: planTitle(value), minutes,
-          items: routine(value, minutes, next.equipment) });
+          customized: Boolean(next.planVariants?.[value]?.[minutes]), items: builtInItems(next, value, minutes) });
         break;
       case 'pause':
         if (draft.runningSince) {
