@@ -1,0 +1,44 @@
+export const gear = { dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles' };
+
+export const exercises = {
+  handles: ['Handle push-up', 'Push', 'handles', 'Brace your trunk and lower under control.'],
+  classic: ['Classic push-up', 'Push', '', 'Keep shoulders, hips, and heels in line.'],
+  incline: ['Incline push-up', 'Push', '', 'Use a stable raised surface and keep your hips in line.'],
+  dive: ['Dive-bomber push-up', 'Push', '', 'Start with hips high and sweep forward slowly through a comfortable range.'],
+  close: ['Close-grip push-up', 'Push', '', 'Place hands slightly inside shoulder width and keep elbows close.'],
+  trxRow: ['TRX row', 'Pull', 'trx', 'Keep your body straight and pull the handles toward your ribs.'],
+  dbRow: ['One-arm dumbbell row', 'Pull', 'dumbbells', 'Pull toward your hip. Log reps per side and load per dumbbell.', 'each'],
+  prone: ['Prone W raise', 'Pull', '', 'Lie face down and lift bent arms slightly while drawing your shoulder blades together.'],
+  split: ['Split squat', 'Legs', '', 'Keep your feet planted and bend both knees. Log reps per side.', 'each'],
+  hinge: ['Dumbbell Romanian deadlift', 'Legs', 'dumbbells', 'Push your hips back with soft knees. Keep the weights close.'],
+  bridge: ['Glute bridge', 'Legs', '', 'Drive through your feet and squeeze your glutes at the top.'],
+  lunge: ['Reverse lunge', 'Legs', '', 'Step back and lower with control. Log reps per side.', 'each'],
+  bug: ['Dead bug', 'Abs', '', 'Lower opposite arm and leg while keeping your lower back steady.', 'each'],
+  side: ['Side plank', 'Abs', '', 'Keep your elbow under your shoulder. Log seconds per side.', 'seconds'],
+  crunch: ['Reverse crunch', 'Abs', '', 'Curl your pelvis up slowly and lower without swinging.'],
+  curl: ['Dumbbell curl', 'Extra', 'dumbbells', 'Keep elbows near your sides. Log load per dumbbell.'],
+  lateral: ['Dumbbell lateral raise', 'Extra', 'dumbbells', 'Lift with soft elbows and lower slowly.'],
+  trxCurl: ['TRX curl', 'Extra', 'trx', 'Keep elbows raised as you curl the handles toward your forehead.'],
+  scap: ['Scapular push-up', 'Extra', '', 'Keep elbows straight as your shoulder blades move.']
+};
+
+export const plans = [
+  { title: 'Push & pull', slots: ['handles', 'trxRow', 'split', 'bug', 'curl'] },
+  { title: 'Shoulders & back', slots: ['dive', 'dbRow', 'hinge', 'side', 'lateral'] },
+  { title: 'Chest & arms', slots: ['close', 'trxRow', 'lunge', 'crunch', 'trxCurl'] }
+];
+
+export function available(id, equipment) {
+  return !exercises[id][2] || equipment.includes(exercises[id][2]);
+}
+
+export function routine(index, minutes, equipment) {
+  const picked = plans[index].slots.flatMap((id, slot) => {
+    if (minutes === 15 && (slot === 2 || slot === 4)) return [];
+    const fallback = ['classic', 'prone', 'bridge', 'bug', 'scap'][slot];
+    const exercise = available(id, equipment) ? id : fallback;
+    const count = minutes === 15 ? (slot < 2 ? 2 : 1) : (slot < 2 ? 3 : 2);
+    return [{ exercise, sets: Array(count).fill(null) }];
+  });
+  return picked;
+}

@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light;
+  --ink: #172720;
+  --muted: #52635a;
+  --paper: #f2f3ec;
+  --line: #d6ddd1;
+  --accent: #d3ef9e;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: var(--ink); color: white; }
+.shell { width: min(100% - 2rem, 940px); margin-inline: auto; }
+.masthead, nav, .row, .actions, .week { display: flex; align-items: center; gap: .75rem; }
+.masthead, .row { justify-content: space-between; }
+.masthead { min-height: 72px; flex-wrap: wrap; padding-block: .5rem; }
+a { color: inherit; }
+.brand { font-size: 1.45rem; font-weight: 850; letter-spacing: -.05em; text-decoration: none; }
+.brand span { color: var(--accent); }
+nav a { padding: .6rem .45rem; color: #e6ede7; text-decoration: none; }
+nav a[aria-current] { color: var(--accent); text-decoration: underline; text-underline-offset: .35rem; }
+main { padding-block: 1.5rem 4rem; }
+h1, h2, h3, p { margin: 0 0 .65rem; }
+h1 { font-size: clamp(2.4rem, 8vw, 4.8rem); line-height: .98; letter-spacing: -.07em; }
+h2 { font-size: 1.45rem; letter-spacing: -.035em; }
+h3 { font-size: 1.05rem; }
+section, details.card { margin-top: 1rem; }
+.card, .hero { border-radius: 1.15rem; padding: clamp(1rem, 4vw, 1.7rem); }
+.card { background: #fff; border: 1px solid var(--line); }
+.hero { background: var(--ink); color: #fff; }
+.hero p { color: #dde8dd; }
+.hero .label { color: var(--accent); }
+.label { font-size: .79rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 800; }
+.muted, small { color: var(--muted); }
+.actions { flex-wrap: wrap; margin-top: .9rem; }
+button, .button, input, select { font: inherit; min-height: 44px; }
+button, .button { border: 1px solid var(--ink); border-radius: .65rem; padding: .55rem .85rem; background: var(--ink); color: white; font-weight: 740; cursor: pointer; }
+button.secondary { background: white; color: var(--ink); }
+.hero button { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -5px; background: #e7f2d5; color: var(--ink); }
+button:disabled { opacity: .6; cursor: wait; }
+input, select { width: 100%; border: 1px solid #aeb9af; border-radius: .5rem; background: white; padding: .4rem .55rem; color: var(--ink); }
+input[type=checkbox] { width: 1.2rem; min-height: auto; height: 1.2rem; accent-color: var(--ink); }
+label { display: block; font-weight: 650; }
+.check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+summary { cursor: pointer; font-weight: 750; padding-block: .35rem; }
+details[open] > summary { margin-bottom: .65rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .75rem; }
+.grid > * { margin-top: 0; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
+.day { border-radius: .55rem; text-align: center; padding: .4rem .1rem; background: var(--paper); font-size: .8rem; }
+.day.planned { background: #e7efdf; }
+.day.done { background: var(--accent); font-weight: bold; }
+.day.today { outline: 1px solid var(--ink); }
+.day small { display: block; font-size: .65rem; }
+.clean { margin: 0; padding: 0; list-style: none; }
+.clean > li { padding: .55rem 0; border-top: 1px solid var(--line); }
+.metrics { display: flex; gap: 1.3rem; flex-wrap: wrap; margin-block: .9rem; }
+.metrics strong { display: block; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .5rem; padding-block: .45rem; }
+.set.single { grid-template-columns: minmax(0, 1fr) auto; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: .65rem; }
+#notice { margin-top: .8rem; padding: .7rem; border-radius: .55rem; background: #fff0cf; }
+.chart { display: flex; align-items: end; gap: .45rem; overflow-x: auto; }
+.chart meter { display: block; width: 100%; height: 1rem; }
+.chart > div { flex: 1 0 70px; }
+@media (max-width: 430px) { .masthead { gap: .15rem; } .masthead nav { gap: .25rem; } nav a { padding-inline: .35rem; } }
