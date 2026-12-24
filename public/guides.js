@@ -1,0 +1,113 @@
+export const guides = {
+  handles: [
+    'Set two stable handles slightly wider than your shoulders. Grip them firmly and step back into a plank.',
+    'Bend your elbows back at a slight angle and lower your chest between the handles. Stop at a depth you can control.',
+    'Press both handles down to return to the start. Keep your ribs and hips moving together.'
+  ],
+  classic: [
+    'Place your palms slightly wider than shoulder width and step back onto your toes.',
+    'Brace as you lower your chest toward the floor. Let your elbows angle back from your torso.',
+    'Push the floor away until your arms straighten. Use a sturdy raised surface for an easier variation.'
+  ],
+  incline: [
+    'Put your palms on a sturdy counter or other stable raised surface. Step back until your body is in a straight line.',
+    'Lower your chest toward the edge, with your elbows angled back and your hips in line with your shoulders.',
+    'Press back to straight arms. A higher surface makes the movement easier.'
+  ],
+  dive: [
+    'Start with hands about shoulder-width apart, feet slightly apart, and hips high in an inverted V.',
+    'Bend your elbows and sweep your chest forward close to the floor. Lift your chest as your arms straighten within a comfortable range.',
+    'Bend your elbows again and retrace the same path, then push your hips back up. Use a smaller sweep or switch to a classic push-up if needed.'
+  ],
+  close: [
+    'Set your hands just inside shoulder width and start in a high plank.',
+    'Lower your chest between your hands, keeping your elbows close to your ribs and your hips level.',
+    'Press to straight arms. Use an incline if the narrower hand position makes the floor version too demanding.'
+  ],
+  trxRow: [
+    'Set up the straps according to your door anchor instructions. Face the anchor, grasp both handles with palms facing in, and lean back with arms straight.',
+    'Keep your body in one line and pull your elbows back until the handles reach your ribs.',
+    'Straighten your arms slowly. Stand more upright to make the row easier.'
+  ],
+  dbRow: [
+    'Take a staggered stance, hinge at the hips, and support your free hand on a stable surface. Let the dumbbell hang below your shoulder.',
+    'Draw your elbow toward your hip while keeping your hips and chest facing down.',
+    'Lower until your arm is straight, then repeat. Switch sides and log reps per side.'
+  ],
+  prone: [
+    'Lie face down with your elbows bent and your upper arms angled out to form a W.',
+    'Lift your hands and elbows a little as you draw your shoulder blades together. Keep your neck in line with your back.',
+    'Pause, then lower slowly. Keep the movement small enough to avoid arching your lower back.'
+  ],
+  split: [
+    'Take a staggered stance with enough side-to-side space for balance. Keep your front foot flat and rear heel raised.',
+    'Bend both knees and lower straight down. Let the front knee follow the direction of your toes.',
+    'Press through the front foot to stand. Keep your feet in place until you switch sides.'
+  ],
+  hinge: [
+    'Stand with feet about hip-width apart and a dumbbell in each hand in front of your thighs.',
+    'Soften your knees and send your hips back. Lower the weights close to your legs until you feel your hamstrings stretch while your back stays steady.',
+    'Drive your hips forward to stand tall. Start each rep by moving your hips back.'
+  ],
+  bridge: [
+    'Lie on your back with knees bent and feet flat, about hip-width apart.',
+    'Press through your feet and squeeze your glutes to lift your hips until your shoulders, hips, and knees line up.',
+    'Pause briefly, then lower with control. Keep your ribs relaxed and avoid overextending your lower back.'
+  ],
+  lunge: [
+    'Stand tall with feet hip-width apart, then step one foot back and land on the ball of that foot.',
+    'Bend both knees to lower, keeping your front foot planted and your front knee tracking over your toes.',
+    'Push through your front foot to return to standing. Repeat on the other side.'
+  ],
+  bug: [
+    'Lie on your back with arms pointing up and hips and knees bent about 90 degrees.',
+    'Exhale and slowly reach one arm back and the opposite leg forward. Stop before your lower back lifts or your ribs flare.',
+    'Return to the start and switch sides. Shorten the reach or tap one heel down to make it easier.'
+  ],
+  side: [
+    'Lie on one side with your elbow directly below your shoulder. Stack your feet or place the top foot slightly forward.',
+    'Press into your forearm and lift your hips so your head, hips, and ankles line up.',
+    'Breathe steadily and keep your chest facing forward. Rest your bottom knee on the floor for an easier version.'
+  ],
+  crunch: [
+    'Lie on your back with arms on the floor and knees bent above your hips.',
+    'Exhale and curl your pelvis toward your ribs until your tailbone lifts slightly.',
+    'Lower slowly to the starting position. Keep your knees bent and avoid swinging your legs.'
+  ],
+  curl: [
+    'Stand tall with a dumbbell in each hand and elbows close to your sides.',
+    'Bend your elbows and curl the weights up without leaning back or lifting your shoulders.',
+    'Lower under control until your arms are straight. Log the weight of one dumbbell.'
+  ],
+  lateral: [
+    'Hold the dumbbells at your sides with a slight bend in each elbow.',
+    'Raise your arms out and slightly in front of you, stopping around shoulder height or earlier if needed.',
+    'Lower slowly without shrugging or swinging. Use a lighter load if you need momentum to raise the weights.'
+  ],
+  trxCurl: [
+    'Face the anchor, hold the handles palms up, and lean back with arms straight and straps taut.',
+    'Keep your elbows lifted and bend them to bring your knuckles toward your temples.',
+    'Extend your arms slowly while keeping your hips and ribs aligned. Stand more upright to make the curl easier.'
+  ],
+  scap: [
+    'Start in a high plank with hands below your shoulders and elbows straight.',
+    'Allow your chest to sink slightly as your shoulder blades move toward each other.',
+    'Push the floor away to spread your shoulder blades. Keep your elbows straight and hips still throughout.'
+  ]
+};
+
+const trx = 'https://www.trxtraining.com/blogs/news/upper-body-workout-15-minute-fitness-with-jay-cardiello';
+const core = 'https://www.cooperhealth.org/sites/default/files/blog-posts/2025-04/4-15-25%20Core%20Exercise%20Examples%20v2.pdf#page=2';
+const dumbbell = 'https://www.ivytech.edu/media/ppeju0er/exercise-equipment-check-out-list.pdf#page=5';
+export const demos = {
+  handles: ['Push-up handle photos', 'https://www.thinksport.co.uk/user/categories/thumbnails/workoutHarbingerPushUpPro.pdf#page=3'],
+  dive: ['Illustration and video', 'https://illustratedworkout.com/exercises/dive-bomber-push-ups/video/'],
+  trxRow: ['TRX row photos', 'https://www.tbs.marines.mil/Portals/230/Force%20Fitness%20Exercise%20Guidebook.pdf?ver=eGNb828lVw2cF1Ji_XVUsg%3D%3D#page=37'],
+  dbRow: ['One-arm row photos', 'https://ergo-plus.com/wp-content/uploads/WA-Handout-Total-Body-Strength.pdf#page=2'],
+  split: ['Split squat photos with dumbbells', dumbbell],
+  bug: ['Dead bug photo guide', core],
+  side: ['Side plank photo guide', core],
+  curl: ['Dumbbell curl photos', dumbbell],
+  lateral: ['Lateral raise photos', dumbbell],
+  trxCurl: ['TRX curl demonstration', trx]
+};

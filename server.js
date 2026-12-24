@@ -16,7 +16,7 @@ const read = db.prepare('SELECT revision, state FROM profile WHERE id = 1');
 const write = db.prepare('UPDATE profile SET state = ?, revision = revision + 1 WHERE id = 1 AND revision = ?');
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
-  ['/plans.js', ['plans.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']]
+  ['/plans.js', ['plans.js', 'text/javascript']], ['/guides.js', ['guides.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']]
 ].map(([path, [file, type]]) => [path, [readFileSync(new URL('./public/' + file, import.meta.url)), type]]));
 
 const server = createServer(async (req, res) => {

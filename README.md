@@ -16,7 +16,8 @@ Open [localhost:4173](http://localhost:4173) on the computer running the app. On
 
 - **Train** shows the next session and this week's planned days. Choose 15 or 30 minutes. The short workout includes push, pull, and abs. The longer workout adds legs and upper-body accessory work. You can swap an exercise before logging its first set.
 - **Timers** include elapsed workout time with pause and resume, plus a manual or automatic 60-second rest countdown. The countdown is visual. A workout stays open when you reload, and timers continue unless paused.
-- **Progress** shows past sessions and individual exercise performance. Log body weight, waist, chest, or upper-arm measurements as desired.
-- **Library** filters exercises by the equipment you have. Dumbbell loads are recorded in kilograms per dumbbell.
+- **My Workouts** creates reusable routines. Choose exercises, set counts, order, and a target duration, then save, edit, or start them here.
+- **Progress** shows past sessions and individual exercise performance. Log body weight and body fat percentage.
+- **Library** filters exercises by the equipment you have. Open **How to do it** for step-by-step instructions and links to photos or videos where available. External guides require internet access. Dumbbell loads are recorded in kilograms per dumbbell.
 
 Workouts and measurements are saved in `data/fitness.sqlite`. Git ignores the data folder. To make a backup, stop the server and copy the entire `data/` folder. You can configure a different location with `FITNESS_DATA_DIR`.
