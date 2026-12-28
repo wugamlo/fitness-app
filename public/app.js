@@ -1,10 +1,10 @@
+import { profile, parseBackup } from './storage.js';
+import { day, sports, totals, weekly, cardioTotals } from './activity.js';
 import { available, exercises, gear, plans, routine } from './plans.js';
 import { demos, guides } from './guides.js';
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const dayOrder = [1, 2, 3, 4, 5, 6, 0];
 const measurements = { weight: 'Weight (kg)', bodyFat: 'Body fat (%)' };
 let state;
 let revision;
@@ -18,12 +18,10 @@ let editor;
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const localDate = (date = new Date()) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(value => String(value).padStart(2, '0')).join('-');
 const dateLabel = date => new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const clock = seconds => [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
 const sessionSeconds = draft => Math.floor((draft.elapsed + (draft.runningSince ? Date.now() - draft.runningSince : 0)) / 1000);
-const route = () => ['workouts', 'progress', 'library'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
+const route = () => ['workouts', 'progress', 'library', 'active'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
 const planTitle = index => state.planNames?.[index] ?? plans[index]?.title;
 const workoutTitle = workout => workout.title ?? planTitle(workout.plan);
 const setCount = log => log.items.reduce((total, item) => total + item.sets.filter(Boolean).length, 0);
@@ -39,8 +37,17 @@ function builtInItems(profile, index, length) {
 }
 
 function showNotice(message = '') {
+  const alert = app.querySelector('dialog[open] [role="alert"]');
+  if (alert) {
+    alert.hidden = !message;
+    alert.textContent = message;
+  }
+  if (alert && message) return;
   notice.textContent = message;
   notice.hidden = !message;
+  if (message) setTimeout(() => {
+    if (notice.textContent === message && !notice.childElementCount) showNotice();
+  }, 6000);
 }
 async function save(change) {
   if (busy) return;
@@ -49,19 +56,13 @@ async function save(change) {
   const next = structuredClone(state);
   try {
     change(next);
-    const response = await fetch('/api/state', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ state: next, revision })
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
+    const data = await profile(next, revision);
     state = next;
     revision = data.revision;
     render();
     return true;
   } catch (error) {
-    showNotice(error.message === 'Failed to fetch' ? 'Connection lost. Reconnect and try saving again.' : error.message);
+    showNotice(error.message);
   } finally {
     busy = false;
   }
@@ -79,36 +80,118 @@ function extraExercise(draft, equipment) {
   const used = draft.items.map(item => item.exercise);
   return ['curl', 'lateral', 'trxCurl', 'scap'].find(id => !used.includes(id) && available(id, equipment));
 }
-function weekView() {
-  const monday = new Date();
-  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
-  const days = dayOrder.map((day, offset) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + offset);
-    const done = state.workouts.some(workout => workout.date === localDate(date));
-    const planned = state.days.includes(day);
-    return `<div class="day ${done ? 'done' : planned ? 'planned' : ''} ${localDate(date) === localDate() ? 'today' : ''}">
-      ${weekdays[day]}<small>${done ? 'Done' : planned ? 'Plan' : 'Open'}</small></div>`;
-  }).join('');
-  return `<section class="card"><h2>This week</h2><div class="week">${days}</div>
-    <details><summary>Set target days</summary><form data-form="schedule">
-    <div class="form-grid">${dayOrder.map(day => `<label class="check"><input name="days" type="checkbox" value="${day}" ${state.days.includes(day) ? 'checked' : ''}>${weekdays[day]}</label>`).join('')}</div>
-    <button>Save days</button></form></details><small>Target days are reminders on this calendar. Start the next workout any day.</small></section>`;
-}
+const timeNow = () => new Date().toTimeString().slice(0, 5);
+const distanceLabel = (sport, metres) => sport === 'run' ? metres / 1000 + ' km' : metres + ' m';
+const byTime = (a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''));
+const eligible = () => Object.keys(exercises).filter(id => available(id, state.equipment));
+const favourites = () => (state.favourites ?? ['handles', 'trxRow', 'split', 'curl', 'side', 'classic', 'bridge', 'bug']
+  .filter(id => available(id, state.equipment)).slice(0, 5)).filter(id => eligible().includes(id));
+const quickButton = (id, label = exercises[id][0]) => `<button class="secondary" data-action="quick" data-id="${id}">${label}</button>`;
+let suggestion = 0;
+let undo;
+let renderedDay;
+let quickRestUntil = 0;
+
 function trainView() {
-  if (state.draft) return activeView(state.draft);
-  const lastBuiltIn = state.workouts.find(workout => Number.isInteger(workout.plan));
-  const index = lastBuiltIn ? (lastBuiltIn.plan + 1) % plans.length : 0;
-  const items = builtInItems(state, index, minutes);
-  const sets = items.reduce((total, item) => total + item.sets.length, 0);
-  return `<section class="hero"><p class="label">Next workout · Session ${'ABC'[index]}</p>
-    <h1>${escape(planTitle(index))}</h1><p>${items.length} ${items.length === 1 ? 'exercise' : 'exercises'} · ${setLabel(sets)}</p>
-    <div class="actions duration-group" role="group" aria-label="Workout length">${[15, 30].map(time => `<button data-action="duration" data-value="${time}" aria-pressed="${minutes === time}">${time} min</button>`).join('')}</div>
-    <div class="actions"><button data-action="start" data-value="${index}">Start workout →</button></div></section>
-    ${weekView()}
-    <section class="card"><h2>Workout preview</h2><p class="muted">${minutes}-minute target including warm-up and rest.</p>
-    <ul class="clean">${items.map(item => `<li class="row"><strong>${exercises[item.exercise][0]}</strong><span>${setLabel(item.sets.length)}</span></li>`).join('')}</ul></section>`;
+  const logs = state.workouts.filter(log => log.date === day());
+  const cardio = (state.cardio || []).filter(log => log.date === day());
+  const { sets, reps } = totals(logs);
+  const { picks } = weekly(state);
+  const pending = picks.filter(row => row.count < row.goal);
+  const pick = pending.length ? pending[suggestion % pending.length] : null;
+  const activity = [...logs, ...cardio].sort(byTime).map(log => {
+    const item = log.items?.[0];
+    const title = log.sport ? sports[log.sport] : workoutTitle(log);
+    const detail = log.sport ? distanceLabel(log.sport, log.distance) + ' · ' + clock(log.duration)
+      : log.quick ? formatSet(item.exercise, item.sets[0]) : setLabel(setCount(log)) + ' · ' + clock(log.duration);
+    return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail}</li>`;
+  });
+  renderedDay = day();
+  return `<section class="hero daily"><div class="row"><h1>Today</h1><span class="label">${dateLabel(day())}</span></div>
+    <div class="summary"><span><b>${sets}</b> sets</span><span><b>${reps}</b> reps</span><span><b>${Math.round(cardioTotals(cardio).duration / 60)}</b> min cardio</span></div></section>
+    ${state.draft ? '<p class="actions"><a class="button" href="#active">Resume workout →</a></p>' : ''}
+    <section class="card quick"><div class="row"><h2>Quick log</h2><button class="link" data-action="favourites">Edit favourites</button></div>
+    <div class="tiles">${favourites().map(id => quickButton(id)).join('')}<button data-action="more">+ More</button></div>
+    <div class="tiles sports">${Object.entries(sports).map(([id, name]) => `<button data-action="cardio" data-id="${id}">${name}</button>`).join('')}</div>
+    <div class="row"><button class="link" data-action="weigh">+ Log weight or body fat</button>
+    <button class="link" data-action="quick-rest">Rest 60s</button></div></section>
+    ${pick ? `<section class="card"><small>Weekly balance · ${pick.name} · ${pick.count}/${pick.goal} sets</small>
+      <h2>Got a minute?</h2><div class="actions">${quickButton(pick.exercise)}${pending.length > 1 ? '<button class="link" data-action="another">Another idea</button>' : ''}</div></section>` : ''}
+    <section class="card"><h2>Today’s activity</h2><ul class="clean">${activity.join('') || '<li>Log your first set, run or swim above.</li>'}</ul></section>
+    <p class="actions"><a href="#workouts">Mini workouts &amp; full sessions →</a></p>`;
 }
+
+function openSheet(title, content) {
+  app.querySelector('dialog')?.remove();
+  app.insertAdjacentHTML('beforeend', `<dialog aria-labelledby="sheet-title"><div class="row"><h2 id="sheet-title">${title}</h2>
+    <button class="secondary" data-action="close" aria-label="Close">×</button></div>
+    <p role="alert" hidden></p>${content}</dialog>`);
+  app.querySelector('dialog').showModal();
+}
+
+function quickForm(id) {
+  const [name, , gear, , mode] = exercises[id];
+  const last = previous(id)?.at(-1);
+  const unit = mode === 'seconds' ? 'seconds / side' : mode === 'each' ? 'reps / side' : 'reps';
+  const amount = last?.amount ?? (mode === 'seconds' ? 30 : 10);
+  openSheet(name, `<form data-form="quick" data-id="${id}">
+    <small>${last ? 'Last set · ' + formatSet(id, last) : 'Adjust your first set'}</small>
+    <div class="stepper"><button type="button" data-action="minus" aria-label="Decrease">−</button>
+    <input name="amount" aria-label="${unit}" type="number" inputmode="numeric" min="1" max="3600" required value="${amount}">
+    <button type="button" data-action="plus" aria-label="Increase">+</button></div>
+    ${gear === 'dumbbells' ? `<label>kg per dumbbell<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${last?.load ?? ''}"></label>` : ''}
+    <button>Log <span>${amount}</span> ${unit}</button></form>`);
+}
+
+function cardioForm(id) {
+  const swim = id === 'swim';
+  const last = state.cardio?.find(entry => entry.sport === id);
+  openSheet(sports[id], `<form data-form="cardio" data-id="${id}">
+    <label>Distance (${swim ? 'm' : 'km'})<input name="distance" type="number" inputmode="decimal" step="${swim ? 1 : .001}" min="${swim ? 1 : .001}" max="${swim ? 500000 : 500}" required value="${last ? last.distance / (swim ? 1 : 1000) : ''}"></label>
+    ${swim ? `<details><summary>Calculate from pool lengths</summary><div class="tiles">
+    <label>Pool (m)<input name="pool" type="number" inputmode="decimal" min="1" step="any" value="${last?.pool || 25}"></label>
+    <label>Lengths<input name="lengths" type="number" min="1" inputmode="numeric"></label></div></details>` : ''}
+    <div class="tiles"><label>Minutes<input name="minutes" type="number" inputmode="numeric" min="0" max="1440" required></label>
+    <label>Seconds<input name="seconds" type="number" inputmode="numeric" min="0" max="59" value="0"></label></div>
+    <div class="form-grid"><label>Date<input type="date" name="date" value="${day()}" max="${day()}" required></label>
+    <label>Time<input type="time" name="time" value="${timeNow()}" required></label></div>
+    <details><summary>Heart rate &amp; notes</summary><label>Average bpm<input type="number" inputmode="numeric" min="1" max="300" name="bpm"></label>
+    <label>Notes<input name="notes" maxlength="300"></label></details>
+    <button>Log ${swim ? 'swim' : 'run'}</button></form>`);
+}
+
+function cardioSummary(sport, entry) {
+  const pace = Math.round(entry.duration * (sport === 'run' ? 1000 : 100) / entry.distance);
+  return `${distanceLabel(sport, entry.distance)} · ${clock(entry.duration)} · ${clock(pace)} /${sport === 'run' ? 'km' : '100 m'}`;
+}
+
+function overview() {
+  const { strength, cardio, balance } = weekly(state);
+  const all = [...state.workouts, ...(state.cardio || [])];
+  const days = new Set(all.map(entry => entry.date));
+  const dates = Array.from({ length: 84 }, (_, i) => day(i - 83));
+  const duration = all.filter(entry => dates.includes(entry.date)).reduce((sum, entry) => sum + entry.duration, 0);
+  const goals = [...balance, ...Object.entries(sports).map(([sport, name]) => ({
+    name, count: cardio.filter(entry => entry.sport === sport).length, goal: state.goals?.[name] ?? 1
+  }))];
+  return `<section class="card"><h2>Last 12 weeks</h2><p>${dates.filter(date => days.has(date)).length} active days · ${Math.round(duration / 60)} timed minutes</p>
+    <div class="calendar">${dates.map(date => `<span class="${days.has(date) ? 'done' : ''}" title="${date}" aria-label="${date} ${days.has(date) ? 'active' : 'rest'}"></span>`).join('')}</div>
+    <div class="row"><small>${dateLabel(dates[0])}</small><small>Today</small></div></section>
+    <section class="card"><h2>This week</h2><p>${setLabel(strength.sets)} · ${strength.reps} reps</p>
+    ${goals.map(({ name, goal, count }) => `<div class="balance"><span>${name}</span><progress max="${goal || Math.max(count, 1)}" value="${count}"></progress><strong>${count}${goal ? '/' + goal : ''}</strong></div>`).join('')}
+    <small>Sets by primary muscle group · runs and swims since Monday</small>
+    <details><summary>Edit weekly goals</summary><form data-form="goals"><p>Use 0 to turn off a target.</p><div class="form-grid">
+    ${goals.map(({ name, goal }) => `<label>${name}<input name="${name}" type="number" inputmode="numeric" min="0" max="999" required value="${goal}"></label>`).join('')}</div><button>Save goals</button></form></details></section>
+    ${Object.entries(sports).map(([sport, name]) => {
+      const entries = (state.cardio || []).filter(entry => entry.sport === sport);
+      const week = cardioTotals(cardio.filter(entry => entry.sport === sport));
+      return `<section class="card"><h2>${name}</h2><p>This week · ${week.distance ? cardioSummary(sport, week) : 'No entries'}</p>
+      ${entries.length ? `<p>Longest · ${distanceLabel(sport, Math.max(...entries.map(entry => entry.distance)))}</p>
+      <details><summary>History · ${entries.length}</summary><ul class="clean">${entries.map(entry => `<li>${dateLabel(entry.date)} · ${escape(entry.time)}<br>${cardioSummary(sport, entry)}
+      ${entry.bpm ? ' · ' + entry.bpm + ' bpm' : ''} ${escape(entry.notes)}</li>`).join('')}</ul></details>` : ''}</section>`;
+    }).join('')}`;
+}
+
 function guideView(id) {
   const demo = demos[id];
   return `<details class="guide"><summary>How to do it</summary>
@@ -121,7 +204,7 @@ function poseView(id) {
     classic: 'Lowered', handles: 'Lowered', close: 'Lowered', incline: 'Lowered',
     side: 'Hold position', bug: 'Reach', bridge: 'Lifted', crunch: 'Pelvis curled' }[id] || 'End';
   return `<div class="poses">${['Start', finish].map((label, index) => `<figure>
-    <img src="/poses/${id}-${index}.webp" width="464" height="260" loading="lazy"
+    <img src="./poses/${id}-${index}.webp" width="464" height="260" loading="lazy"
       alt="${exercises[id][0]} · ${label.toLowerCase()} position">
     <figcaption>${label}</figcaption></figure>`).join('')}</div>`;
 }
@@ -144,11 +227,22 @@ function builtInWorkouts(openPlans) {
       </form></details>`).join('')}</section>`;
 }
 
+function miniExercises() {
+  const { picks, balance } = weekly(state);
+  return [...new Set([...picks, ...balance].map(row => row.exercise).filter(Boolean))].slice(0, 3);
+}
+
 function workoutsView(openPlans) {
+  const last = state.workouts.find(log => Number.isInteger(log.plan));
+  const index = last ? (last.plan + 1) % plans.length : 0;
+  if (!app.querySelector('.built-in')) openPlans.add(index);
   const templates = state.templates || [];
   return `<h1>My Workouts</h1>
     ${editor ? workoutEditor() : '<div class="actions"><button data-action="new-template">Create workout</button></div>'}
-    ${state.draft ? '<p class="actions">A workout is in progress. <a href="#train">Go to workout</a></p>' : ''}
+    ${state.draft ? '<p class="actions">A workout is in progress. <a href="#active">Go to workout</a></p>' : ''}
+    <section class="card"><h2>Mini workout · 5 min</h2><p>One set each · ${miniExercises().map(id => exercises[id][0]).join(' · ')}</p>
+      <button data-action="mini" ${state.draft ? 'disabled' : ''}>Start mini workout</button></section>
+    <p class="actions">Next in rotation · ${escape(planTitle(index))}</p>
     ${builtInWorkouts(openPlans)}
     ${templates.map(template => `<section class="card">
       <h2>${escape(template.title)}</h2><p class="muted">${template.minutes} min target · ${template.items.length} exercises</p>
@@ -229,16 +323,22 @@ function exerciseCard(item, index) {
       <label>Swap exercise<select name="exercise" required><option value="">Choose a variation</option>${alternatives.map(([id, exercise]) => `<option value="${id}">${exercise[0]}</option>`).join('')}</select></label><button class="secondary">Swap</button></form>` : ''}</details>`;
 }
 
+function statsForm() {
+  return `<form data-form="stats"><div class="form-grid"><label>Date<input type="date" name="date" value="${day()}" max="${day()}" required></label>
+      ${Object.entries(measurements).map(([id, label]) => `<label>${label}<input type="number" inputmode="decimal" min="0.1" max="${id === 'bodyFat' ? '100' : '999'}" step="0.1" name="${id}"></label>`).join('')}</div>
+      <div class="actions"><button>Save measurements</button><small>Enter any measurements you want to log. Saving on the same date updates the fields you enter.</small></div></form>`;
+}
+
 function progressView() {
+  const sessions = state.workouts.filter(log => !log.quick);
   const used = [...new Set(state.workouts.flatMap(workout => workout.items.filter(item => item.sets.some(Boolean)).map(item => item.exercise)))];
   const selected = used.includes(progressExercise) ? progressExercise : used[0];
   const trend = state.workouts.flatMap(workout => workout.items.filter(item => item.exercise === selected && item.sets.some(Boolean))
     .map(item => `<li><strong>${dateLabel(workout.date)}</strong> · ${item.sets.filter(Boolean).map(set => formatSet(item.exercise, set)).join(' · ')}</li>`));
   const stats = state.stats.filter(stat => Object.keys(measurements).some(key => stat[key]))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const monday = new Date();
-  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
-  const weeklyWeights = stats.filter(stat => stat.weight && stat.date >= localDate(monday));
+  const monday = day(-((new Date().getDay() + 6) % 7));
+  const weeklyWeights = stats.filter(stat => stat.weight && stat.date >= monday);
   const weeklyAverage = weeklyWeights.length >= 2
     ? (weeklyWeights.reduce((sum, stat) => sum + stat.weight, 0) / weeklyWeights.length).toFixed(1)
     : null;
@@ -246,20 +346,26 @@ function progressView() {
   const values = points.map(stat => stat[progressStat]);
   const min = Math.min(...values);
   const max = Math.max(...values);
+  const records = state.workouts.flatMap(log => log.items.filter(item => item.exercise === selected).flatMap(item => item.sets.filter(Boolean)));
+  const best = records.slice().sort((a, b) => b.load - a.load || b.amount - a.amount)[0];
   return `<h1>Progress</h1>
+    <details class="card"><summary>Backup &amp; restore</summary>
+      <p>Data stays on this device. Save a backup before clearing site data or changing phones.</p>
+      <p id="offline-status">${offlineStatus}</p>
+      <button data-action="export">Export backup</button>
+      <label>Restore from a backup<input type="file" id="restore" accept=".json,application/json"></label>
+    </details>${overview()}
     <section class="card"><h2>Body measurements</h2>
-      <form data-form="stats"><div class="form-grid"><label>Date<input type="date" name="date" value="${localDate()}" max="${localDate()}" required></label>
-      ${Object.entries(measurements).map(([id, label]) => `<label>${label}<input type="number" inputmode="decimal" min="0.1" max="${id === 'bodyFat' ? '100' : '999'}" step="0.1" name="${id}"></label>`).join('')}</div>
-      <div class="actions"><button>Save measurements</button><small>Enter any measurements you want to log. Saving on the same date updates the fields you enter.</small></div></form>
+      ${statsForm()}
       ${weeklyAverage ? `<p>This week's average weight <strong>${weeklyAverage} kg</strong> · ${weeklyWeights.length} entries</p>` : ''}
       ${stats.length ? `<div class="actions"><label for="stat-filter">Measurement</label><select id="stat-filter">${Object.entries(measurements).map(([id, label]) =>
         `<option value="${id}" ${id === progressStat ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
       <div class="chart">${points.map(stat => `<div><strong>${stat[progressStat]}</strong><meter aria-label="${dateLabel(stat.date)}" min="${min - 1}" max="${max}" value="${stat[progressStat]}"></meter><small>${dateLabel(stat.date)}</small></div>`).join('') || '<p>No entries for this measurement.</p>'}</div>
       <details><summary>Measurement history</summary><ul class="clean">${stats.map(stat => `<li><strong>${dateLabel(stat.date)}, ${escape(stat.date.slice(0, 4))}</strong> · ${Object.entries(measurements).filter(([id]) => stat[id]).map(([id, label]) => escape(label) + ' ' + stat[id]).join(' · ')}</li>`).join('')}</ul></details>` : ''}</section>
     <section class="card"><h2>Exercise history</h2>${selected ? `<select id="exercise-filter" aria-label="Exercise">${used.map(id => `<option value="${id}" ${id === selected ? 'selected' : ''}>${exercises[id][0]}</option>`).join('')}</select>
-      <ul class="clean">${trend.join('')}</ul>` : '<p>Log a workout to see your sets here.</p>'}</section>
-    <section class="card"><h2>Workouts · ${state.workouts.length}</h2>
-      ${state.workouts.map(workout => `<details><summary>${dateLabel(workout.date)} · ${escape(workoutTitle(workout))} · ${clock(workout.duration)} · ${setLabel(setCount(workout))}</summary>
+      <p>Best set · ${formatSet(selected, best)}</p><ul class="clean">${trend.join('')}</ul>` : '<p>Log a workout to see your sets here.</p>'}</section>
+    <section class="card"><h2>Workouts · ${sessions.length}</h2>
+      ${sessions.map(workout => `<details><summary>${dateLabel(workout.date)} · ${escape(workoutTitle(workout))} · ${clock(workout.duration)} · ${setLabel(setCount(workout))}</summary>
       <ul class="clean">${workout.items.filter(item => item.sets.some(Boolean)).map(item => `<li><strong>${exercises[item.exercise][0]}</strong> · ${item.sets.filter(Boolean).map(set => formatSet(item.exercise, set)).join(' · ')}</li>`).join('')}</ul></details>`).join('') || '<p>Your completed workouts will appear here.</p>'}</section>`;
 }
 function libraryView() {
@@ -270,10 +376,19 @@ function libraryView() {
       `<option value="${value}" ${libraryFilter === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label></section>
     <section class="grid">${Object.entries(exercises).filter(([id, entry]) =>
       libraryFilter === 'all' || (available(id, state.equipment) && (libraryFilter === 'available' || entry[1] === libraryFilter)))
-      .map(([id, [name, group, equipment, cue]]) => `<article class="card"><small>${group} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}</article>`).join('') || '<p>No exercises match this filter.</p>'}</section>`;
+      .map(([id, [name, group, equipment, cue]]) => `<article class="card"><small>${group} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
+      <details><summary>Set history</summary>${state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
+        .map(item => `<p>${dateLabel(log.date)} · ${item.sets.filter(Boolean).map(set => formatSet(id, set)).join(' · ')}</p>`)).join('') || 'No sets yet.'}</details></article>`).join('') || '<p>No exercises match this filter.</p>'}</section>`;
 }
 
 function updateTimers() {
+  const rest = app.querySelector('[data-action="quick-rest"]');
+  if (rest) {
+    const left = Math.ceil((quickRestUntil - Date.now()) / 1000);
+    const label = left > 0 ? clock(left) + ' ×' : quickRestUntil ? 'Ready ✓' : 'Rest 60s';
+    if (rest.textContent !== label) rest.textContent = label;
+    if (renderedDay !== day() && !app.querySelector('dialog[open]')) return render();
+  }
   const elapsed = document.querySelector('#elapsed');
   if (!elapsed || !state.draft) return;
   const { restUntil, restRemaining } = state.draft;
@@ -283,18 +398,23 @@ function updateTimers() {
     : (restRemaining ? clock(Math.ceil(restRemaining / 1000)) : '—');
 }
 function render() {
-  const page = route();
+  const page = route() === 'active' && !state.draft ? 'train' : route();
   document.querySelectorAll('nav a').forEach(link => {
     if (link.hash === '#' + page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
   const openPlans = new Set([...app.querySelectorAll('.built-in[open]')].map(details => Number(details.dataset.plan)));
-  app.innerHTML = { train: trainView, workouts: workoutsView, progress: progressView, library: libraryView }[page](openPlans);
+  app.innerHTML = { active: () => activeView(state.draft), train: trainView, workouts: workoutsView, progress: progressView, library: libraryView }[page](openPlans);
   updateTimers();
 }
-window.addEventListener('hashchange', () => { if (state) render(); });
+window.addEventListener('hashchange', () => { if (state) { showNotice(); render(); window.scrollTo(0, 0); } });
 app.addEventListener('change', event => {
   const { id, value, checked } = event.target;
+  if (id === 'restore' && event.target.files.length) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    return restore(file);
+  }
   if (id === 'auto-rest') return save(next => { next.draft.autoRest = checked; });
   if (id === 'exercise-filter') progressExercise = value;
   else if (id === 'stat-filter') progressStat = value;
@@ -302,12 +422,63 @@ app.addEventListener('change', event => {
   else return;
   render();
 });
+async function record(key, entry, label) {
+  const saved = await save(next => {
+    next[key] ??= [];
+    next[key].unshift(entry);
+    if (key === 'cardio') next[key].sort(byTime);
+  });
+  if (!saved) return;
+  const index = state[key].indexOf(entry);
+  showNotice(label + ' saved ');
+  const button = document.createElement('button');
+  button.textContent = 'Undo';
+  button.onclick = () => save(next => next[key].splice(index, 1));
+  notice.append(button);
+  clearTimeout(undo);
+  undo = setTimeout(() => { if (button.isConnected) showNotice(); }, 12000);
+}
+
+app.addEventListener('input', event => {
+  const input = event.target;
+  const form = input.form;
+  if (form?.dataset.form === 'quick' && input.name === 'amount') {
+    form.querySelector('span').textContent = input.value;
+  }
+  if (form?.dataset.form === 'cardio' && form.elements.lengths) {
+    const { distance, pool, lengths } = form.elements;
+    if (input === distance) lengths.value = '';
+    if (input === lengths || input === pool) distance.value = lengths.value ? lengths.value * pool.value : '';
+  }
+});
+
 app.addEventListener('submit', event => {
   const form = event.target;
   event.preventDefault();
   const data = new FormData(form);
   const index = Number(form.dataset.index);
   switch (form.dataset.form) {
+    case 'goals': return save(next => {
+      next.goals = Object.fromEntries([...data].map(([key, value]) => [key, Number(value)]));
+    });
+    case 'favourites': return save(next => { next.favourites = data.getAll('ids'); });
+    case 'quick': {
+      const exercise = form.dataset.id;
+      const set = { amount: Number(data.get('amount')), load: Number(data.get('load')) };
+      return record('workouts', { quick: true, title: exercises[exercise][0], date: day(), time: timeNow(),
+        duration: 0, items: [{ exercise, sets: [set] }] }, formatSet(exercise, set));
+    }
+    case 'cardio': {
+      const sport = form.dataset.id;
+      const duration = Number(data.get('minutes')) * 60 + Number(data.get('seconds'));
+      if (!duration) return showNotice('Enter a duration above zero.');
+      const distance = Math.round(Number(data.get('distance')) * (sport === 'run' ? 1000 : 1));
+      const date = data.get('date');
+      const time = data.get('time');
+      if (date === day() && time > timeNow()) return showNotice('Choose a time in the past.');
+      return record('cardio', { sport, date, time, duration, distance, pool: Number(data.get('pool')),
+        bpm: Number(data.get('bpm')), notes: data.get('notes') }, sports[sport] + ' · ' + distanceLabel(sport, distance));
+    }
     case 'plan-name': {
       const title = data.get('title').trim();
       if (!title) return showNotice('Enter a session name.');
@@ -356,7 +527,6 @@ app.addEventListener('submit', event => {
       });
     }
     case 'equipment': return save(next => { next.equipment = data.getAll('equipment'); });
-    case 'schedule': return save(next => { next.days = data.getAll('days').map(Number); });
     case 'stats': {
       const values = Object.keys(measurements).filter(key => data.get(key)).map(key => [key, Number(data.get(key))]);
       if (!values.length) return showNotice('Enter at least one measurement.');
@@ -366,7 +536,7 @@ app.addEventListener('submit', event => {
         const updated = { ...next.stats[index], date, ...Object.fromEntries(values) };
         if (index < 0) next.stats.push(updated);
         else next.stats[index] = updated;
-      });
+      }).then(saved => { if (saved) showNotice('Measurements saved.'); });
     }
     case 'swap':
       openExercise = index;
@@ -391,6 +561,41 @@ app.addEventListener('click', event => {
   if (!button || busy) return;
   const value = Number(button.dataset.value);
   const action = button.dataset.action;
+  const id = button.dataset.id;
+  if (action === 'close') return button.closest('dialog').close();
+  if (action === 'export') {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'home-strength-v1', state })],
+      { type: 'application/json' }));
+    link.download = 'home-strength-' + day() + '.json';
+    link.click();
+    return setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+  if (action === 'quick-rest') {
+    quickRestUntil = quickRestUntil ? 0 : Date.now() + 60000;
+    return updateTimers();
+  }
+  if (action === 'quick') return quickForm(id);
+  if (action === 'cardio') return cardioForm(id);
+  if (action === 'another') { suggestion++; return render(); }
+  if (action === 'weigh') return openSheet('Body measurements', statsForm());
+  if (action === 'more') return openSheet('Log a set', `<div class="tiles">${eligible().map(id => quickButton(id)).join('')}</div>`);
+  if (action === 'favourites') return openSheet('Favourites', `<form data-form="favourites">
+    ${eligible().map(id => `<label class="check"><input type="checkbox" name="ids" value="${id}" ${favourites().includes(id) ? 'checked' : ''}>${exercises[id][0]}</label>`).join('')}
+    <button>Save favourites</button></form>`);
+  if (action === 'plus' || action === 'minus') {
+    const input = button.form.elements.amount;
+    if (action === 'plus') input.stepUp();
+    else input.stepDown();
+    return input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (action === 'mini' && !state.draft) {
+    openExercise = 0;
+    return save(next => {
+      const items = miniExercises().map(exercise => ({ exercise, sets: [null] }));
+      next.draft = newDraft({ title: 'Mini workout', minutes: 5, items });
+    }).then(saved => { if (saved) location.hash = 'active'; });
+  }
   if (action === 'duration') {
     const form = app.querySelector('[data-form="template"]');
     if (form) updateEditor(form);
@@ -434,7 +639,7 @@ app.addEventListener('click', event => {
     return save(next => {
       const items = emptySets(template.items);
       next.draft = newDraft({ title: template.title, minutes: template.minutes, items });
-    }).then(saved => { if (saved) location.hash = 'train'; });
+    }).then(saved => { if (saved) location.hash = 'active'; });
   }
   if (action === 'discard' && !confirm('Discard this workout and its logged sets?')) return;
   if (action === 'start') openExercise = 0;
@@ -473,7 +678,7 @@ app.addEventListener('click', event => {
       }
       case 'finish':
         next.workouts.unshift({ plan: draft.plan, title: draft.title, date: draft.date, minutes: draft.minutes,
-          duration: sessionSeconds(draft), items: draft.items });
+          time: timeNow(), duration: sessionSeconds(draft), items: draft.items });
         next.draft = null;
         break;
       case 'discard':
@@ -481,21 +686,62 @@ app.addEventListener('click', event => {
         break;
     }
   }).then(saved => {
-    if (saved && action === 'start') location.hash = 'train';
+    if (saved && ['finish', 'discard'].includes(action)) location.hash = 'train';
+    if (saved && action === 'start') location.hash = 'active';
   });
 });
 
 function newDraft(workout) {
-  return { ...workout, date: localDate(), elapsed: 0, runningSince: Date.now(),
+  return { ...workout, date: day(), elapsed: 0, runningSince: Date.now(),
     restUntil: 0, restRemaining: 0, autoRest: false };
 }
 
+async function restore(file) {
+  try {
+    const restored = parseBackup(await file.text());
+    if (!confirm('Replace all data on this device with this backup? This cannot be undone.')) return;
+    const saved = await save(next => {
+      for (const key of Object.keys(next)) delete next[key];
+      Object.assign(next, restored);
+    });
+    if (saved) {
+      editor = null;
+      openExercise = 0;
+      showNotice('Backup restored.');
+    }
+  } catch (error) {
+    showNotice(error.message);
+  }
+}
+
+let offlineStatus = 'Preparing offline access…';
+function updateStatus(message) {
+  offlineStatus = message;
+  const status = document.querySelector('#offline-status');
+  if (status) status.textContent = message;
+}
+
+async function setupOffline() {
+  try {
+    const registration = await navigator.serviceWorker.register('./sw.js');
+    if (!registration.active && registration.installing) {
+      const worker = registration.installing;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'redundant') updateStatus('Offline setup failed. Reload while online.');
+      });
+    }
+    await navigator.serviceWorker.ready;
+    updateStatus('Ready for offline use.');
+  } catch {
+    updateStatus('Offline access unavailable. Open the HTTPS site and reload.');
+  }
+}
+
 try {
-  const response = await fetch('/api/state');
-  if (!response.ok) throw new Error('Could not load your data.');
-  ({ state, revision } = await response.json());
+  ({ state, revision } = await profile());
   render();
   setInterval(updateTimers, 250);
+  setupOffline();
 } catch {
-  app.textContent = 'Could not load your data. Check that the local server is running and reload.';
+  app.textContent = 'Could not open your profile. Allow browser storage and reload.';
 }
