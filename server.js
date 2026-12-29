@@ -23,7 +23,7 @@ const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '0.0.0.0';
 server.listen(port, host, () => {
   const address = server.address();
-  console.log('Home Strength: http://localhost:' + address.port);
+  console.log('Home Fitness: http://localhost:' + address.port);
   if (host === '0.0.0.0') {
     for (const entries of Object.values(networkInterfaces())) {
       for (const entry of entries) {

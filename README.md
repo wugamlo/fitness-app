@@ -1,10 +1,10 @@
-# Home Strength
+# Home Fitness
 
 A local, mobile-friendly log for spontaneous strength sets, running and swimming. Structured workouts are optional.
 
 ## Install
 
-Open [Home Strength](https://wugamlo.github.io/fitness-app/) in Safari on iPhone, choose Share → Add to Home Screen, then launch it from that icon while online. Check **Progress → Backup & restore** for “Ready for offline use” before disconnecting. External guide links still need internet. When an update is available, save any edits and tap **Update now** to reload, or choose **Later**. The build number appears beside Progress.
+Open [Home Fitness](https://wugamlo.github.io/fitness-app/) in Safari on iPhone, choose Share → Add to Home Screen, then launch it from that icon while online. Check **Progress → Backup & restore** for “Ready for offline use” before disconnecting. External guide links still need internet. When an update is available, save any edits and tap **Update now** to reload, or choose **Later**. The build number appears beside Progress.
 
 ## Data and backups
 

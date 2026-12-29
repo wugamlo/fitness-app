@@ -59,5 +59,5 @@ export function parseBackup(text) {
   } catch {
     // All malformed files use the same user-facing error.
   }
-  throw new Error('Invalid Home Strength backup. Your data is unchanged.');
+  throw new Error('Invalid Home Fitness backup. Your data is unchanged.');
 }

@@ -670,7 +670,7 @@ app.addEventListener('click', event => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'home-strength-v1', state })],
       { type: 'application/json' }));
-    link.download = 'home-strength-' + day() + '.json';
+    link.download = 'home-fitness-' + day() + '.json';
     link.click();
     return setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }

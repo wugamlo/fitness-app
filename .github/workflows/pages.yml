@@ -1,4 +1,4 @@
-name: Deploy Home Strength
+name: Deploy Home Fitness
 on:
   push:
     branches: [main]
