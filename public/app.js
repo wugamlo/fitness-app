@@ -12,7 +12,7 @@ let revision;
 let minutes = 30;
 let busy = false;
 let progressExercise = '';
-let progressStat = 'weight';
+
 let libraryFilter = 'available';
 let openExercise = 0;
 let editor;
@@ -22,7 +22,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
 const dateLabel = date => new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const clock = seconds => [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
 const sessionSeconds = draft => Math.floor((draft.elapsed + (draft.runningSince ? Date.now() - draft.runningSince : 0)) / 1000);
-const route = () => ['workouts', 'progress', 'library', 'active'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
+const route = () => ['settings', 'workouts', 'progress', 'library', 'active'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
 const planTitle = index => state.planNames?.[index] ?? plans[index]?.title;
 const workoutTitle = workout => workout.title ?? planTitle(workout.plan);
 const setCount = log => log.items.reduce((total, item) => total + item.sets.filter(Boolean).length, 0);
@@ -166,32 +166,122 @@ function cardioSummary(sport, entry) {
   return `${distanceLabel(sport, entry.distance)} · ${clock(entry.duration)} · ${clock(pace)} /${sport === 'run' ? 'km' : '100 m'}`;
 }
 
-function overview() {
-  const { strength, cardio, balance } = weekly(state);
-  const all = [...state.workouts, ...(state.cardio || [])];
-  const days = new Set(all.map(entry => entry.date));
-  const dates = Array.from({ length: 84 }, (_, i) => day(i - 83));
-  const duration = all.filter(entry => dates.includes(entry.date)).reduce((sum, entry) => sum + entry.duration, 0);
-  const goals = [...balance, ...Object.entries(sports).map(([sport, name]) => ({
+let panel = 'Overview';
+let period = '4 weeks';
+let sportFilter = 'swim';
+
+function selector(action, choices, selected) {
+  return `<div class="switches">${choices.map(choice =>
+    `<button data-action="${action}" data-id="${choice}" aria-pressed="${choice === selected}">${choice}</button>`).join('')}</div>`;
+}
+
+function targets({ cardio, balance }) {
+  return [...balance, ...Object.entries(sports).map(([sport, name]) => ({
     name, count: cardio.filter(entry => entry.sport === sport).length, goal: state.goals?.[name] ?? 1
   }))];
-  return `<section class="card"><h2>Last 12 weeks</h2><p>${dates.filter(date => days.has(date)).length} active days · ${Math.round(duration / 60)} timed minutes</p>
-    <div class="calendar">${dates.map(date => `<span class="${days.has(date) ? 'done' : ''}" title="${date}" aria-label="${date} ${days.has(date) ? 'active' : 'rest'}"></span>`).join('')}</div>
-    <div class="row"><small>${dateLabel(dates[0])}</small><small>Today</small></div></section>
-    <section class="card"><h2>This week</h2><p>${setLabel(strength.sets)} · ${strength.reps} reps</p>
-    ${goals.map(({ name, goal, count }) => `<div class="balance"><span>${name}</span><progress max="${goal || Math.max(count, 1)}" value="${count}"></progress><strong>${count}${goal ? '/' + goal : ''}</strong></div>`).join('')}
-    <small>Sets by primary muscle group · runs and swims since Monday</small>
-    <details><summary>Edit weekly goals</summary><form data-form="goals"><p>Use 0 to turn off a target.</p><div class="form-grid">
-    ${goals.map(({ name, goal }) => `<label>${name}<input name="${name}" type="number" inputmode="numeric" min="0" max="999" required value="${goal}"></label>`).join('')}</div><button>Save goals</button></form></details></section>
-    ${Object.entries(sports).map(([sport, name]) => {
-      const entries = (state.cardio || []).filter(entry => entry.sport === sport);
-      const week = cardioTotals(cardio.filter(entry => entry.sport === sport));
-      return `<section class="card"><h2>${name}</h2><p>This week · ${week.distance ? cardioSummary(sport, week) : 'No entries'}</p>
-      ${entries.length ? `<p>Longest · ${distanceLabel(sport, Math.max(...entries.map(entry => entry.distance)))}</p>
-      <details><summary>History · ${entries.length}</summary><ul class="clean">${entries.map(entry => `<li>${dateLabel(entry.date)} · ${escape(entry.time)}<br>${cardioSummary(sport, entry)}
-      ${entry.bpm ? ' · ' + entry.bpm + ' bpm' : ''} ${escape(entry.notes)}</li>`).join('')}</ul></details>` : ''}</section>`;
-    }).join('')}`;
 }
+
+function bars(rows) {
+  return rows.map(({ name, goal, count }) => `<div class="balance"><span>${name}</span>
+    ${goal ? `<progress aria-label="${name}" max="${goal}" value="${count}"></progress>` : '<span></span>'}
+    <strong>${count}${goal ? '/' + goal : ''}</strong></div>`).join('');
+}
+
+function readings(key, from = '') {
+  return state.stats.filter(entry => entry[key] && entry.date >= from).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function measurement(key, points) {
+  const name = key === 'weight' ? 'Weight' : 'Body fat';
+  const unit = key === 'weight' ? ' kg' : '%';
+  const latest = points.at(-1);
+  if (!latest) return `<p>${name} · No readings</p>`;
+  const delta = Number((latest[key] - points[0][key]).toFixed(1));
+  return `<div class="row"><div><strong>${name} · ${latest[key]}${unit}</strong><br><small>${latest.date}</small></div>
+    ${points.length > 1 ? `<span>${delta > 0 ? '+' : ''}${delta}${key === 'weight' ? unit : ' pp'}</span>` : ''}</div>`;
+}
+
+function overview(week) {
+  const all = [...state.workouts, ...(state.cardio || [])];
+  const days = new Set(all.map(entry => entry.date));
+  const monday = day(-((new Date().getDay() + 6) % 7));
+  const dates = Array.from({ length: 84 }, (_, i) => day(i - 83));
+  const enabled = week.balance.filter(row => row.goal);
+  const goals = targets(week).slice(week.balance.length).filter(row => row.goal);
+  if (enabled.length) goals.unshift({ name: 'Strength', count: enabled.reduce((n, r) => n + Math.min(r.count, r.goal), 0),
+    goal: enabled.reduce((n, r) => n + r.goal, 0) });
+  return `<section class="hero daily"><h2>This week</h2><div class="summary">
+    <span><b>${[...days].filter(d => d >= monday && d <= day()).length}</b>Active days</span>
+    <span><b>${week.strength.sets}</b>Sets</span><span><b>${Math.round(cardioTotals(week.cardio).duration / 60)}</b>Cardio min</span></div></section>
+    <section class="card"><h2>Last 12 weeks</h2>
+    <div class="calendar">${dates.map(date => `<button data-action="day" data-id="${date}" class="${days.has(date) ? 'done' : ''}"
+      aria-label="${date} ${days.has(date) ? 'active' : 'rest'}" title="${date}"></button>`).join('')}</div>
+    <div class="row"><small>${dateLabel(dates[0])}</small><small>Today</small></div>
+    <small>Tap a day to see its entries.</small></section>
+    ${goals.length ? `<section class="card"><h2>Weekly goals</h2>${bars(goals)}<small>Strength counts sets up to each muscle group’s target.</small></section>` : ''}
+    <section class="card"><h2>Latest measurements</h2>${Object.keys(measurements).map(key => measurement(key, readings(key).slice(-2))).join('')}
+    <small>Change since previous reading · pp = percentage points</small></section>`;
+}
+
+function strengthView({ strength, balance }) {
+  const used = Object.keys(totals(state.workouts).counts);
+  const id = used.includes(progressExercise) ? progressExercise : used[0];
+  const logs = state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
+    .map(item => ({ date: log.date, sets: item.sets.filter(Boolean) })));
+  const best = logs.flatMap(log => log.sets).sort((a, b) => b.load - a.load || b.amount - a.amount)[0];
+  return `<section class="card"><h2>This week</h2><p>${setLabel(strength.sets)} · ${strength.reps} reps</p>
+    ${bars(balance)}<small>Sets by primary muscle group</small></section>
+    <section class="card"><h2>Exercise performance</h2>${best ? `<select id="exercise-filter" aria-label="Exercise">
+    ${used.map(key => `<option value="${key}" ${key === id ? 'selected' : ''}>${exercises[key][0]}</option>`).join('')}</select>
+    <p>Best set · ${formatSet(id, best)}</p><h3>Recent sets</h3><ul class="clean">${logs.slice(0, 5).map(log =>
+      `<li>${dateLabel(log.date)} · ${log.sets.map(set => formatSet(id, set)).join(' · ')}</li>`).join('')}</ul>` : 'Log a set to see your personal records.'}</section>`;
+}
+
+function cardioView({ cardio }) {
+  const id = sportFilter;
+  const entries = (state.cardio || []).filter(entry => entry.sport === id);
+  const recent = cardio.filter(entry => entry.sport === id);
+  const week = cardioTotals(recent);
+  const fastest = entries.slice().sort((a, b) => a.duration / a.distance - b.duration / b.distance)[0];
+  return `<section class="card">${selector('sport', Object.values(sports), sports[id])}
+    <h2>This week</h2><p>${recent.length ? cardioSummary(id, week) + ' · ' + recent.length + ' sessions' : 'No sessions yet this week.'}</p>
+    ${fastest ? `<h2>Personal records</h2><p>Longest · ${distanceLabel(id, Math.max(...entries.map(e => e.distance)))}</p>
+    <p>Fastest average pace<br>${cardioSummary(id, fastest)}</p><h3>Recent sessions</h3>
+    <ul class="clean">${entries.slice(0, 5).map(e => `<li>${dateLabel(e.date)} · ${cardioSummary(id, e)}</li>`).join('')}</ul>` : ''}</section>`;
+}
+
+function bodyView() {
+  const ranges = { '4 weeks': day(-27), '3 months': day(-89), '1 year': day(-364), All: '' };
+  return `<section>${selector('period', Object.keys(ranges), period)}</section>
+    ${Object.keys(measurements).map(key => {
+      const points = readings(key, ranges[period]);
+      const summary = measurement(key, points);
+      if (points.length < 2) return `<section class="card">${summary}<small>Two readings in this period will show a trend.</small></section>`;
+      const values = points.map(p => p[key]);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const start = Date.parse(points[0].date);
+      const span = Date.parse(points.at(-1).date) - start;
+      const coords = points.map(p => [46 + 264 * (Date.parse(p.date) - start) / span,
+        max === min ? 60 : 108 - 96 * (p[key] - min) / (max - min)]);
+      return `<section class="card">${summary}
+        <svg class="trend" viewBox="0 0 320 120" aria-label="${measurements[key]} trend">
+        ${[...new Set([max, min])].map(value => {
+          const y = max === min ? 60 : value === max ? 12 : 108;
+          return `<text x="0" y="${y + 4}">${value}</text><path d="M46 ${y}H310"/>`;
+        }).join('')}
+        <polyline points="${coords.join(' ')}"/>
+        ${coords.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="4" data-point="${points[i].date} · ${values[i]}${key === 'weight' ? ' kg' : '%'}"><title>${points[i].date} · ${values[i]}</title></circle>`).join('')}</svg>
+        <div class="row"><small>${points[0].date}</small><small>${points.at(-1).date}</small></div>
+        <output></output><details><summary>${points.length} readings</summary>${points.reverse().map(p => `<p>${p.date} · ${p[key]}${key === 'weight' ? ' kg' : '%'}</p>`).join('')}</details></section>`;
+    }).join('')}<p class="muted">Change from first to last reading · pp = percentage points</p>`;
+}
+
+function progressView() {
+  const views = { Overview: overview, Strength: strengthView, Cardio: cardioView, Body: bodyView };
+  return `<h1>Progress</h1>${selector('panel', Object.keys(views), panel)}${views[panel](weekly(state))}`;
+}
+
 
 function guideView(id) {
   const demo = demos[id];
@@ -334,20 +424,25 @@ function editButton(key, index) {
   return `<button class="link" data-action="edit-log" data-key="${key}" data-value="${index}">Edit</button>`;
 }
 
-function historyView() {
-  const rows = ['workouts', 'stats', 'cardio'].flatMap(key =>
+function historyView(id, date) {
+  const keys = date ? ['workouts', 'stats', 'cardio'] : id === 'history' ? ['workouts', 'cardio'] : ['stats'];
+  const rows = keys.flatMap(key =>
     (state[key] || []).map((entry, index) => ({ key, index, entry })));
   rows.sort((a, b) => byTime(a.entry, b.entry));
-  return `<details class="card" id="history"><summary>History · Edit or delete records</summary>
-    <ul class="clean">${rows.map(({ key, index, entry }) => {
+  const list = `<ul class="clean">${rows.filter(row => !date || row.entry.date === date).map(({ key, index, entry }) => {
       const title = key === 'stats' ? 'Measurements' : entry.sport ? sports[entry.sport] : workoutTitle(entry);
       const item = entry.items?.[0];
       const detail = key === 'stats' ? [entry.weight && entry.weight + ' kg', entry.bodyFat && entry.bodyFat + '% fat'].filter(Boolean).join(' · ')
         : entry.sport ? cardioSummary(entry.sport, entry) : entry.quick ? formatSet(item.exercise, item.sets[0])
         : setLabel(setCount(entry)) + ' · ' + clock(entry.duration);
+      const sets = date && entry.items && !entry.quick ? entry.items.filter(item => item.sets.some(Boolean))
+        .map(item => `<p>${exercises[item.exercise][0]} · ${item.sets.filter(Boolean).map(set => formatSet(item.exercise, set)).join(' · ')}</p>`).join('') : '';
+      const notes = entry.sport ? `<br>${entry.bpm ? entry.bpm + ' bpm ' : ''}${escape(entry.notes)}` : '';
       return `<li class="row"><div><small>${escape(entry.date)} ${escape(entry.time)}</small><br>
-        <strong>${escape(title)}</strong><br>${detail}</div>${editButton(key, index)}</li>`;
-    }).join('') || '<li>No records yet.</li>'}</ul></details>`;
+        <strong>${escape(title)}</strong><br>${detail}${sets}${notes}</div>${date ? '' : editButton(key, index)}</li>`;
+    }).join('') || '<li>No records yet.</li>'}</ul>`;
+  if (date) return list;
+  return `<details class="card" id="${id}"><summary>${id === 'history' ? 'Activity' : 'Measurement'} history</summary>${list}</details>`;
 }
 
 function editLog(key, index) {
@@ -400,50 +495,27 @@ async function changeLog(form, replacement) {
   if (saved) showNotice(replacement ? 'Changes saved.' : 'Record deleted.');
 }
 
-function progressView() {
-  const sessions = state.workouts.filter(log => !log.quick);
-  const used = [...new Set(state.workouts.flatMap(workout => workout.items.filter(item => item.sets.some(Boolean)).map(item => item.exercise)))];
-  const selected = used.includes(progressExercise) ? progressExercise : used[0];
-  const trend = state.workouts.flatMap(workout => workout.items.filter(item => item.exercise === selected && item.sets.some(Boolean))
-    .map(item => `<li><strong>${dateLabel(workout.date)}</strong> · ${item.sets.filter(Boolean).map(set => formatSet(item.exercise, set)).join(' · ')}</li>`));
-  const stats = state.stats.filter(stat => Object.keys(measurements).some(key => stat[key]))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const monday = day(-((new Date().getDay() + 6) % 7));
-  const weeklyWeights = stats.filter(stat => stat.weight && stat.date >= monday);
-  const weeklyAverage = weeklyWeights.length >= 2
-    ? (weeklyWeights.reduce((sum, stat) => sum + stat.weight, 0) / weeklyWeights.length).toFixed(1)
-    : null;
-  const points = stats.filter(stat => stat[progressStat]).slice(0, 7).reverse();
-  const values = points.map(stat => stat[progressStat]);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const records = state.workouts.flatMap(log => log.items.filter(item => item.exercise === selected).flatMap(item => item.sets.filter(Boolean)));
-  const best = records.slice().sort((a, b) => b.load - a.load || b.amount - a.amount)[0];
-  return `<div class="row"><h1>Progress</h1><small>v1.1 · build ${build}</small></div>
-    ${historyView()}
+function settingsView() {
+  const goals = targets(weekly(state));
+  return `<h1>Settings</h1>
+    <section class="card"><h2>Training</h2><details><summary>Edit weekly goals</summary><form data-form="goals"><p>Use 0 to turn off a target.</p><div class="form-grid">
+    ${goals.map(({ name, goal }) => `<label>${name}<input name="${name}" type="number" inputmode="numeric" min="0" max="999" required value="${goal}"></label>`).join('')}</div><button>Save goals</button></form></details>
+    <details><summary>My equipment</summary><form data-form="equipment">
+    <div class="form-grid">${Object.entries(gear).map(([id, name]) => `<label class="check"><input type="checkbox" name="equipment" value="${id}" ${state.equipment.includes(id) ? 'checked' : ''}>${name}</label>`).join('')}</div>
+    <button>Save equipment</button></form></details>
+    <button class="link" data-action="favourites">Favourite exercises</button></section>
+    <section><h2>Data management</h2>${historyView('history')}${historyView('measurements')}
     <details class="card"><summary>Backup &amp; restore</summary>
       <p>Data stays on this device. Save a backup before clearing site data or changing phones.</p>
-      <p id="offline-status">${offlineStatus}</p>
       <button data-action="export">Export backup</button>
       <label>Restore from a backup<input type="file" id="restore" accept=".json,application/json"></label>
-    </details>${overview()}
-    <section class="card"><h2>Body measurements</h2>
-      ${statsForm()}
-      ${weeklyAverage ? `<p>This week's average weight <strong>${weeklyAverage} kg</strong> · ${weeklyWeights.length} entries</p>` : ''}
-      ${stats.length ? `<div class="actions"><label for="stat-filter">Measurement</label><select id="stat-filter">${Object.entries(measurements).map(([id, label]) =>
-        `<option value="${id}" ${id === progressStat ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
-      <div class="chart">${points.map(stat => `<div><strong>${stat[progressStat]}</strong><meter aria-label="${dateLabel(stat.date)}" min="${min - 1}" max="${max}" value="${stat[progressStat]}"></meter><small>${dateLabel(stat.date)}</small></div>`).join('') || '<p>No entries for this measurement.</p>'}</div>
-      <details><summary>Measurement history</summary><ul class="clean">${stats.map(stat => `<li><strong>${dateLabel(stat.date)}, ${escape(stat.date.slice(0, 4))}</strong> · ${Object.entries(measurements).filter(([id]) => stat[id]).map(([id, label]) => escape(label) + ' ' + stat[id]).join(' · ')}</li>`).join('')}</ul></details>` : ''}</section>
-    <section class="card"><h2>Exercise history</h2>${selected ? `<select id="exercise-filter" aria-label="Exercise">${used.map(id => `<option value="${id}" ${id === selected ? 'selected' : ''}>${exercises[id][0]}</option>`).join('')}</select>
-      <p>Best set · ${formatSet(selected, best)}</p><ul class="clean">${trend.join('')}</ul>` : '<p>Log a workout to see your sets here.</p>'}</section>
-    <section class="card"><h2>Workouts · ${sessions.length}</h2>
-      ${sessions.map(workout => `<details><summary>${dateLabel(workout.date)} · ${escape(workoutTitle(workout))} · ${clock(workout.duration)} · ${setLabel(setCount(workout))}</summary>
-      <ul class="clean">${workout.items.filter(item => item.sets.some(Boolean)).map(item => `<li><strong>${exercises[item.exercise][0]}</strong> · ${item.sets.filter(Boolean).map(set => formatSet(item.exercise, set)).join(' · ')}</li>`).join('')}</ul></details>`).join('') || '<p>Your completed workouts will appear here.</p>'}</section>`;
+    </details></section>
+    <section class="card"><h2>Application</h2><p>Home Fitness · v1.2 · Build ${build}</p>
+    <p id="offline-status">${offlineStatus}</p><button class="secondary" data-action="check-update">Check for updates</button></section>`;
 }
+
 function libraryView() {
-  return `<h1>Exercise library</h1><section class="card"><h2>Your equipment</h2><form data-form="equipment">
-    <div class="form-grid">${Object.entries(gear).map(([id, name]) => `<label class="check"><input type="checkbox" name="equipment" value="${id}" ${state.equipment.includes(id) ? 'checked' : ''}>${name}</label>`).join('')}</div>
-    <button>Save equipment</button></form></section>
+  return `<h1>Exercise library</h1>
     <section><label>Show exercises<select id="library-filter">${[['available', 'With my equipment'], ['all', 'All exercises'], ['Push', 'Push'], ['Pull', 'Pull'], ['Legs', 'Legs'], ['Abs', 'Abs'], ['Extra', 'Upper-body extras']].map(([value, name]) =>
       `<option value="${value}" ${libraryFilter === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label></section>
     <section class="grid">${Object.entries(exercises).filter(([id, entry]) =>
@@ -476,9 +548,9 @@ function render() {
     else link.removeAttribute('aria-current');
   });
   const openPlans = new Set([...app.querySelectorAll('.built-in[open]')].map(details => Number(details.dataset.plan)));
-  const historyOpen = app.querySelector('#history')?.open;
-  app.innerHTML = { active: () => activeView(state.draft), train: trainView, workouts: workoutsView, progress: progressView, library: libraryView }[page](openPlans);
-  if (historyOpen && page === 'progress') app.querySelector('#history').open = true;
+  const expanded = app.querySelectorAll('details[id][open]');
+  app.innerHTML = { active: () => activeView(state.draft), train: trainView, workouts: workoutsView, progress: progressView, settings: settingsView, library: libraryView }[page](openPlans);
+  if (page === 'settings') expanded.forEach(el => { document.getElementById(el.id).open = true; });
   updateTimers();
 }
 window.addEventListener('hashchange', () => { if (state) { showNotice(); render(); window.scrollTo(0, 0); } });
@@ -491,7 +563,6 @@ app.addEventListener('change', event => {
   }
   if (id === 'auto-rest') return save(next => { next.draft.autoRest = checked; });
   if (id === 'exercise-filter') progressExercise = value;
-  else if (id === 'stat-filter') progressStat = value;
   else if (id === 'library-filter') libraryFilter = value;
   else return;
   render();
@@ -651,11 +722,24 @@ app.addEventListener('submit', event => {
   }
 });
 app.addEventListener('click', event => {
+  if (event.target.matches('.trend circle')) {
+    event.target.closest('section').querySelector('output').textContent = event.target.dataset.point;
+    return;
+  }
   const button = event.target.closest('button[data-action]');
   if (!button || busy) return;
   const value = Number(button.dataset.value);
   const action = button.dataset.action;
   const id = button.dataset.id;
+  if (action === 'day') return openSheet(id, historyView(null, id));
+  if (action === 'check-update') return checkUpdate();
+  if (['panel', 'sport', 'period'].includes(action)) {
+    if (action === 'panel') panel = id;
+    if (action === 'sport') sportFilter = Object.keys(sports).find(key => sports[key] === id);
+    if (action === 'period') period = id;
+    render();
+    return app.querySelector(`[data-action="${action}"][aria-pressed="true"]`).focus({ preventScroll: true });
+  }
   if (action === 'edit-log') return editLog(button.dataset.key, value);
   if (action === 'delete-log') {
     if (confirm('Delete this entire record? This cannot be undone.')) return changeLog(button.form);
@@ -822,6 +906,17 @@ function updateStatus(message) {
   offlineStatus = message;
   const status = document.querySelector('#offline-status');
   if (status) status.textContent = message;
+}
+
+async function checkUpdate() {
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.waiting) await registration.update();
+    if (registration.waiting) document.querySelector('#update').hidden = false;
+    else showNotice(registration.installing ? 'Downloading update…' : 'You’re up to date.');
+  } catch {
+    showNotice('Could not check for updates. Try again online.');
+  }
 }
 
 function watchUpdates(registration) {
