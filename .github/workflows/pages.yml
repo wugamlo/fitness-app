@@ -19,6 +19,7 @@ jobs:
       - run: |
           for file in public/*.js; do node --check "$file"; done
           sed -i "s/local-build/$GITHUB_SHA/" public/sw.js
+          sed -i "s/const build = 'local'/const build = '$GITHUB_RUN_NUMBER'/" public/app.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

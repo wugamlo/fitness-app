@@ -27,3 +27,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(caches.open(version).then(async cache =>
     await cache.match(request, { ignoreSearch: true }) || fetch(request)));
 });
+
+self.addEventListener('message', event => {
+  if (event.data === 'activate') event.waitUntil(self.skipWaiting());
+});

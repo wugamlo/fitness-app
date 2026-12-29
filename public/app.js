@@ -3,6 +3,7 @@ import { day, sports, totals, weekly, cardioTotals } from './activity.js';
 import { available, exercises, gear, plans, routine } from './plans.js';
 import { demos, guides } from './guides.js';
 
+const build = 'local';
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
 const measurements = { weight: 'Weight (kg)', bodyFat: 'Body fat (%)' };
@@ -104,7 +105,7 @@ function trainView() {
     const title = log.sport ? sports[log.sport] : workoutTitle(log);
     const detail = log.sport ? distanceLabel(log.sport, log.distance) + ' · ' + clock(log.duration)
       : log.quick ? formatSet(item.exercise, item.sets[0]) : setLabel(setCount(log)) + ' · ' + clock(log.duration);
-    return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail}</li>`;
+    return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail} ${editButton(log.sport ? 'cardio' : 'workouts', (log.sport ? state.cardio : state.workouts).indexOf(log))}</li>`;
   });
   renderedDay = day();
   return `<section class="hero daily"><div class="row"><h1>Today</h1><span class="label">${dateLabel(day())}</span></div>
@@ -329,6 +330,76 @@ function statsForm() {
       <div class="actions"><button>Save measurements</button><small>Enter any measurements you want to log. Saving on the same date updates the fields you enter.</small></div></form>`;
 }
 
+function editButton(key, index) {
+  return `<button class="link" data-action="edit-log" data-key="${key}" data-value="${index}">Edit</button>`;
+}
+
+function historyView() {
+  const rows = ['workouts', 'stats', 'cardio'].flatMap(key =>
+    (state[key] || []).map((entry, index) => ({ key, index, entry })));
+  rows.sort((a, b) => byTime(a.entry, b.entry));
+  return `<details class="card" id="history"><summary>History · Edit or delete records</summary>
+    <ul class="clean">${rows.map(({ key, index, entry }) => {
+      const title = key === 'stats' ? 'Measurements' : entry.sport ? sports[entry.sport] : workoutTitle(entry);
+      const item = entry.items?.[0];
+      const detail = key === 'stats' ? [entry.weight && entry.weight + ' kg', entry.bodyFat && entry.bodyFat + '% fat'].filter(Boolean).join(' · ')
+        : entry.sport ? cardioSummary(entry.sport, entry) : entry.quick ? formatSet(item.exercise, item.sets[0])
+        : setLabel(setCount(entry)) + ' · ' + clock(entry.duration);
+      return `<li class="row"><div><small>${escape(entry.date)} ${escape(entry.time)}</small><br>
+        <strong>${escape(title)}</strong><br>${detail}</div>${editButton(key, index)}</li>`;
+    }).join('') || '<li>No records yet.</li>'}</ul></details>`;
+}
+
+function editLog(key, index) {
+  const entry = state[key][index];
+  if (key === 'cardio') cardioForm(entry.sport);
+  if (key === 'stats') {
+    openSheet('Edit measurements', statsForm());
+    app.querySelector('dialog small').textContent = 'Clear a field to remove that measurement.';
+  }
+  if (key === 'workouts') {
+    openSheet(escape(workoutTitle(entry)), `<form data-form="history">
+      <div class="form-grid"><label>Date<input type="date" name="date" max="${day()}" required></label>
+      <label>Time<input type="time" name="time" required></label></div>
+      ${entry.quick ? '' : '<div class="tiles"><label>Minutes<input type="number" inputmode="numeric" name="minutes" min="0" required></label><label>Seconds<input type="number" inputmode="numeric" name="seconds" min="0" max="59" required></label></div>'}
+      ${entry.items.map(({ exercise, sets }, i) => {
+        const [name, , equipment, , mode] = exercises[exercise];
+        const unit = mode === 'seconds' ? 'Sec / side' : mode === 'each' ? 'Reps / side' : 'Reps';
+        if (!sets.some(Boolean)) return '';
+        return `<h3>${name}</h3>${sets.map((set, j) => !set ? '' : `
+          <div class="set ${equipment === 'dumbbells' ? '' : 'single'}" data-slot="${i}-${j}">
+          <label>${unit}<input name="amount-${i}-${j}" value="${set.amount}" type="number" inputmode="numeric" min="1" max="3600" required></label>
+          ${equipment === 'dumbbells' ? `<label>kg each<input type="number" inputmode="decimal" min="0.1" max="200" step="0.1" name="load-${i}-${j}" value="${set.load}" required></label>` : ''}
+          ${setCount(entry) > 1 ? '<button type="button" class="secondary" data-action="remove-set">Remove</button>' : ''}</div>`).join('')}`;
+      }).join('')}<button>Save changes</button></form>`);
+  }
+  const form = app.querySelector('dialog form');
+  form.dataset.index = index;
+  form.dataset.key = key;
+  const values = { ...entry, minutes: Math.floor(entry.duration / 60), seconds: entry.duration % 60 };
+  if (entry.sport) {
+    values.distance = entry.distance / (entry.sport === 'run' ? 1000 : 1);
+    values.bpm ||= '';
+    values.pool ||= 25;
+    if (entry.bpm || entry.notes) form.querySelector('details:last-of-type').open = true;
+  }
+  for (const input of form.querySelectorAll('input')) {
+    if (Object.hasOwn(values, input.name)) input.value = values[input.name];
+  }
+  form.querySelector('button:not([type])').textContent = 'Save changes';
+  form.insertAdjacentHTML('beforeend', '<button type="button" class="danger" data-action="delete-log">Delete record</button>');
+}
+
+async function changeLog(form, replacement) {
+  const { key, index } = form.dataset;
+  const saved = await save(next => {
+    if (replacement) next[key][index] = replacement;
+    else next[key].splice(Number(index), 1);
+    next[key].sort(byTime);
+  });
+  if (saved) showNotice(replacement ? 'Changes saved.' : 'Record deleted.');
+}
+
 function progressView() {
   const sessions = state.workouts.filter(log => !log.quick);
   const used = [...new Set(state.workouts.flatMap(workout => workout.items.filter(item => item.sets.some(Boolean)).map(item => item.exercise)))];
@@ -348,7 +419,8 @@ function progressView() {
   const max = Math.max(...values);
   const records = state.workouts.flatMap(log => log.items.filter(item => item.exercise === selected).flatMap(item => item.sets.filter(Boolean)));
   const best = records.slice().sort((a, b) => b.load - a.load || b.amount - a.amount)[0];
-  return `<h1>Progress</h1>
+  return `<div class="row"><h1>Progress</h1><small>v1.1 · build ${build}</small></div>
+    ${historyView()}
     <details class="card"><summary>Backup &amp; restore</summary>
       <p>Data stays on this device. Save a backup before clearing site data or changing phones.</p>
       <p id="offline-status">${offlineStatus}</p>
@@ -404,7 +476,9 @@ function render() {
     else link.removeAttribute('aria-current');
   });
   const openPlans = new Set([...app.querySelectorAll('.built-in[open]')].map(details => Number(details.dataset.plan)));
+  const historyOpen = app.querySelector('#history')?.open;
   app.innerHTML = { active: () => activeView(state.draft), train: trainView, workouts: workoutsView, progress: progressView, library: libraryView }[page](openPlans);
+  if (historyOpen && page === 'progress') app.querySelector('#history').open = true;
   updateTimers();
 }
 window.addEventListener('hashchange', () => { if (state) { showNotice(); render(); window.scrollTo(0, 0); } });
@@ -458,6 +532,19 @@ app.addEventListener('submit', event => {
   const data = new FormData(form);
   const index = Number(form.dataset.index);
   switch (form.dataset.form) {
+    case 'history': {
+      const log = structuredClone(state.workouts[index]);
+      log.date = data.get('date');
+      log.time = data.get('time');
+      if (log.date === day() && log.time > timeNow()) return showNotice('Choose a time in the past.');
+      if (!log.quick) log.duration = Number(data.get('minutes')) * 60 + Number(data.get('seconds'));
+      log.items.forEach((item, i) => {
+        item.sets = item.sets.map((_, j) => data.has(`amount-${i}-${j}`) ? {
+          amount: Number(data.get(`amount-${i}-${j}`)), load: Number(data.get(`load-${i}-${j}`))
+        } : null);
+      });
+      return changeLog(form, log);
+    }
     case 'goals': return save(next => {
       next.goals = Object.fromEntries([...data].map(([key, value]) => [key, Number(value)]));
     });
@@ -476,8 +563,10 @@ app.addEventListener('submit', event => {
       const date = data.get('date');
       const time = data.get('time');
       if (date === day() && time > timeNow()) return showNotice('Choose a time in the past.');
-      return record('cardio', { sport, date, time, duration, distance, pool: Number(data.get('pool')),
-        bpm: Number(data.get('bpm')), notes: data.get('notes') }, sports[sport] + ' · ' + distanceLabel(sport, distance));
+      const entry = { sport, date, time, duration, distance, pool: Number(data.get('pool')),
+        bpm: Number(data.get('bpm')), notes: data.get('notes') };
+      if (form.dataset.key) return changeLog(form, entry);
+      return record('cardio', entry, sports[sport] + ' · ' + distanceLabel(sport, distance));
     }
     case 'plan-name': {
       const title = data.get('title').trim();
@@ -530,6 +619,11 @@ app.addEventListener('submit', event => {
     case 'stats': {
       const values = Object.keys(measurements).filter(key => data.get(key)).map(key => [key, Number(data.get(key))]);
       if (!values.length) return showNotice('Enter at least one measurement.');
+      if (form.dataset.key) {
+        const date = data.get('date');
+        if (state.stats.some((entry, i) => i !== index && entry.date === date)) return showNotice('That date already has measurements.');
+        return changeLog(form, { date, ...Object.fromEntries(values) });
+      }
       return save(next => {
         const date = data.get('date');
         const index = next.stats.findIndex(stat => stat.date === date);
@@ -562,6 +656,15 @@ app.addEventListener('click', event => {
   const value = Number(button.dataset.value);
   const action = button.dataset.action;
   const id = button.dataset.id;
+  if (action === 'edit-log') return editLog(button.dataset.key, value);
+  if (action === 'delete-log') {
+    if (confirm('Delete this entire record? This cannot be undone.')) return changeLog(button.form);
+    return;
+  }
+  if (action === 'remove-set') {
+    if (button.form.querySelectorAll('[data-slot]').length === 1) return showNotice('Use Delete record to remove the last set.');
+    return button.closest('[data-slot]').remove();
+  }
   if (action === 'close') return button.closest('dialog').close();
   if (action === 'export') {
     const link = document.createElement('a');
@@ -721,9 +824,31 @@ function updateStatus(message) {
   if (status) status.textContent = message;
 }
 
+function watchUpdates(registration) {
+  const banner = document.querySelector('#update');
+  const offer = () => {
+    if (registration.waiting && navigator.serviceWorker.controller) banner.hidden = false;
+  };
+  const observe = worker => worker?.addEventListener('statechange', offer);
+  observe(registration.installing);
+  registration.addEventListener('updatefound', () => observe(registration.installing));
+  offer();
+  banner.querySelector('.secondary').onclick = () => { banner.hidden = true; };
+  banner.querySelector('#apply-update').onclick = () => {
+    if (busy) return showNotice('Wait for your save to finish.');
+    if (!registration.waiting) return location.reload();
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    registration.waiting.postMessage('activate');
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && navigator.onLine) registration.update().catch(() => {});
+  });
+}
+
 async function setupOffline() {
   try {
     const registration = await navigator.serviceWorker.register('./sw.js');
+    watchUpdates(registration);
     if (!registration.active && registration.installing) {
       const worker = registration.installing;
       worker.addEventListener('statechange', () => {

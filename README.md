@@ -4,7 +4,7 @@ A local, mobile-friendly log for spontaneous strength sets, running and swimming
 
 ## Install
 
-Open [Home Strength](https://wugamlo.github.io/fitness-app/) in Safari on iPhone, choose Share → Add to Home Screen, then launch it from that icon while online. Check **Progress → Backup & restore** for “Ready for offline use” before disconnecting. External guide links still need internet. After a new release, open online, close all app windows and reopen to activate the downloaded update.
+Open [Home Strength](https://wugamlo.github.io/fitness-app/) in Safari on iPhone, choose Share → Add to Home Screen, then launch it from that icon while online. Check **Progress → Backup & restore** for “Ready for offline use” before disconnecting. External guide links still need internet. When an update is available, save any edits and tap **Update now** to reload, or choose **Later**. The build number appears beside Progress.
 
 ## Data and backups
 
@@ -15,6 +15,8 @@ Each device and browser storage context has its own IndexedDB profile. Use the i
 Run `npm start` with Node.js 24 or later and visit http://localhost:4173. The server serves static files only. Service workers require localhost or HTTPS. GitHub Actions publishes only the public folder on pushes to main and versions the offline cache with the commit ID.
 
 ## Use the app
+
+Open **Progress → History** to edit or delete a log. Remove individual sets before saving a workout correction. Deleting a record requires confirmation. You can also edit activities directly on Today.
 
 - **Today** lets you log single sets with your previous reps and dumbbell load, choose favourites, start a rest timer, or record weight and body fat independently. Use **More** for other movements. Quick sets never advance the workout rotation.
 - **Running and Swimming** remember the last distance. Enter minutes and seconds, adjust the date and time if needed, and optionally record heart rate and notes. For a swim, multiply pool length by lengths using the built-in calculator.

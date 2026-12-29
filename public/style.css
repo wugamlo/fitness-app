@@ -168,3 +168,8 @@ dialog [role=alert] { color: #ffb79f; }
   .quick .row { flex-wrap: wrap; gap: .15rem; }
   .quick button.link { font-size: .82rem; }
 }
+#update { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); width: min(94%, 28rem); z-index: 15; border-color: var(--accent); }
+#update small { display: block; }
+button.danger { background: transparent; color: #ffb79f; border-color: #9b5647; }
+#history button.link { color: var(--accent); }
+#history summary { min-height: 44px; }
