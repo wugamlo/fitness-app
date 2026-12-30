@@ -99,7 +99,7 @@ let undo;
 let renderedDay;
 let quickRestUntil = 0;
 
-function favouriteLabel(id) {
+function exerciseLabel(id) {
   const [name, , equipment] = exercises[id];
   return `<span>${name}<small class="equipment">${gear[equipment] || 'Bodyweight'}</small></span>`;
 }
@@ -107,11 +107,11 @@ function favouriteLabel(id) {
 function dailyButton(id, logs) {
   const sets = logs.flatMap(log => log.items.filter(item => item.exercise === id)
     .flatMap(item => item.sets.filter(Boolean)));
-  if (!sets.length) return quickButton(id, favouriteLabel(id));
+  if (!sets.length) return quickButton(id, exerciseLabel(id));
   const total = sets.reduce((sum, set) => sum + set.amount, 0);
   const mode = exercises[id][4];
   const unit = mode === 'seconds' ? 'sec / side' : mode === 'each' ? 'reps / side' : total === 1 ? 'rep' : 'reps';
-  return `<button class="logged" data-action="quick" data-id="${id}">${favouriteLabel(id)}
+  return `<button class="logged" data-action="quick" data-id="${id}">${exerciseLabel(id)}
     <small>${setLabel(sets.length)} · ${total} ${unit}</small></button>`;
 }
 
@@ -1035,9 +1035,9 @@ app.addEventListener('click', event => {
   if (action === 'cardio') return cardioForm(id);
   if (action === 'another') { suggestion++; return render(); }
   if (action === 'weigh') return openSheet('Body measurements', statsForm());
-  if (action === 'more') return openSheet('Log a set', `<div class="tiles">${eligible().map(id => quickButton(id)).join('')}</div>`);
+  if (action === 'more') return openSheet('Log a set', `<div class="tiles">${eligible().map(id => quickButton(id, exerciseLabel(id))).join('')}</div>`);
   if (action === 'favourites') return openSheet('Favourites', `<form data-form="favourites">
-    ${eligible().map(id => `<label class="check"><input type="checkbox" name="ids" value="${id}" ${favourites().includes(id) ? 'checked' : ''}>${favouriteLabel(id)}</label>`).join('')}
+    ${eligible().map(id => `<label class="check"><input type="checkbox" name="ids" value="${id}" ${favourites().includes(id) ? 'checked' : ''}>${exerciseLabel(id)}</label>`).join('')}
     <button>Save favourites</button></form>`);
   if (action === 'plus' || action === 'minus') {
     const input = button.form.elements.amount;
