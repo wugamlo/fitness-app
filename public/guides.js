@@ -13,6 +13,11 @@ function barGuide(grip, movement, release) {
 }
 
 export const guides = {
+  expSeated: expanderGuide(
+    'Sit upright with legs extended, feet together and toes up. Centre the cords across the middle of both shoe soles. Hold one handle in each hand with palms facing inward.',
+    'Start with arms extended. Pull both handles toward your waist, keeping elbows close and your torso steady. Stop if the cords shift toward your toes or heels.',
+    'Extend both arms slowly. Count one pull and controlled return as one rep.'
+  ),
   expRow: expanderGuide(
     'Sit tall with legs extended and knees soft. Slip one shoe through a handle so the grip sits securely across the midsole. Hold the other handle in the same-side hand.',
     'Keep your toes up and torso still. Draw your elbow close to your side, pulling toward your lower ribs. Stop if the handle shifts or the cords reach their stretch limit.',

@@ -452,23 +452,29 @@ function sideExpanderPose(curl, end) {
     </g></svg><figcaption>${label}</figcaption></figure>`;
 }
 
-function seatedRowPose(end) {
+function seatedRowPose(end, both = false) {
   const hand = end ? '68 93' : '131 82';
-  const label = end ? 'Elbow back' : 'Arm extended';
+  const label = both ? (end ? 'Handles at waist' : 'Arms extended') : (end ? 'Elbow back' : 'Arm extended');
+  const farHand = end ? '94 79' : '148 66';
   return `<figure><svg viewBox="0 0 220 166" role="img" aria-label="Seated row · ${label}">
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 151H207" stroke="#526454" stroke-width="3"/>
+      ${both ? `<path d="M58 123L135 111L177 122L180 93" stroke="#718378" stroke-width="18"/>
+      <path d="M62 50L${end ? '54 78' : '107 58'}L${farHand}" stroke="#98aca0" stroke-width="13"/>
+      <path d="M181 108L${farHand}" stroke="#cefa6d" stroke-width="3"/>
+      <path d="M${farHand}m0 -9v18" stroke="#cefa6d" stroke-width="8"/>` : ''}
       <path d="M51 135L121 124L190 138L193 108" stroke="#aab8ad" stroke-width="19"/>
       <path d="M51 132L48 56" stroke="#829a88" stroke-width="33"/>
       <circle cx="49" cy="27" r="17" fill="#e1eade"/>
       <path d="M65 23l5 8h-7" fill="#e1eade"/>
       <path d="M49 57L${end ? '24 95' : '90 70'}L${hand}" stroke="#c5d3c9" stroke-width="14"/>
-      <path d="M201 114V130L181 122L${hand}" stroke="#cefa6d" stroke-width="4"/>
+      <path d="${both ? 'M180 108L201 122' : 'M201 114V130L181 122'}L${hand}" stroke="#cefa6d" stroke-width="4"/>
       <path d="M${hand}m0 -9v18" stroke="#cefa6d" stroke-width="8"/>
     </g></svg><figcaption>${label}</figcaption></figure>`;
 }
 
 function expanderPose(id, end) {
+  if (id === 'expSeated') return seatedRowPose(end, true);
   if (id === 'expRow') return seatedRowPose(end);
   if (id === 'expFootCurl' || id === 'expChest') return sideExpanderPose(id === 'expFootCurl', end);
   // Handle coordinates and elbow positions in a front view.
