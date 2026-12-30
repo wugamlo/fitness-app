@@ -74,9 +74,13 @@ function cordField(value = 1, name = 'load') {
     `<option ${n === value ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
 }
 
+function timeUnit(id, unit) {
+  return id === 'side' ? unit + ' / side' : unit;
+}
+
 function formatSet(id, set) {
   const [, , equipment, , mode] = exercises[id];
-  const unit = mode === 'seconds' ? 's / side' : mode === 'each' ? ' reps / side' : ' reps';
+  const unit = mode === 'seconds' ? timeUnit(id, 's') : mode === 'each' ? ' reps / side' : ' reps';
   return set.amount + (set.amount === 1 ? unit.replace('reps', 'rep') : unit) + (equipment === 'expander' ? ' · ' + set.load + (set.load === 1 ? ' cord' : ' cords') : equipment === 'dumbbells' ? ' at ' + set.load + ' kg each' : '');
 }
 function previous(id) {
@@ -110,7 +114,7 @@ function dailyButton(id, logs) {
   if (!sets.length) return quickButton(id, exerciseLabel(id));
   const total = sets.reduce((sum, set) => sum + set.amount, 0);
   const mode = exercises[id][4];
-  const unit = mode === 'seconds' ? 'sec / side' : mode === 'each' ? 'reps / side' : total === 1 ? 'rep' : 'reps';
+  const unit = mode === 'seconds' ? timeUnit(id, 'sec') : mode === 'each' ? 'reps / side' : total === 1 ? 'rep' : 'reps';
   return `<button class="logged" data-action="quick" data-id="${id}">${exerciseLabel(id)}
     <small>${setLabel(sets.length)} · ${total} ${unit}</small></button>`;
 }
@@ -213,7 +217,7 @@ function openSheet(title, content) {
 function quickForm(id) {
   const [name, , gear, , mode] = exercises[id];
   const last = previous(id)?.at(-1);
-  const unit = mode === 'seconds' ? 'seconds / side' : mode === 'each' ? 'reps / side' : 'reps';
+  const unit = mode === 'seconds' ? timeUnit(id, 'seconds') : mode === 'each' ? 'reps / side' : 'reps';
   const amount = last?.amount ?? (mode === 'seconds' ? 30 : gear === 'bar' ? 1 : 10);
   openSheet(name, `<form data-form="quick" data-id="${id}">
     <small>${last ? 'Last set · ' + formatSet(id, last) : 'Adjust your first set'}</small>
@@ -501,7 +505,45 @@ function expanderPose(id, end) {
     </g></svg><figcaption>${end ? 'Extended' : 'Start'}</figcaption></figure>`;
 }
 
+// Each frame gives the caption, head centre, torso, legs and arms.
+const floorPoses = {
+  squat: [
+    ['Stand', 86, 15, 'M86 29L86 65', 'M86 65L86 111H103', 'M86 32L105 52L125 36'],
+    ['Squat', 99, 38, 'M92 51L66 82', 'M66 82L105 82L96 111H113', 'M92 51H143']
+  ],
+  chairDip: [
+    ['Support', 73, 23, 'M72 37L74 76', 'M74 76L116 76L125 111H143', 'M72 37L54 75'],
+    ['Lower', 72, 39, 'M72 53L74 92', 'M74 92L113 79L125 111H143', 'M72 53L45 56L54 75']
+  ],
+  plank: [
+    ['Set up', 143, 66, 'M125 71L79 73', 'M79 73L77 111H32', 'M125 71V111H155'],
+    ['Hold', 143, 61, 'M125 67L79 82', 'M79 82L23 100V111', 'M125 67V111H155']
+  ],
+  abdominalCrunch: [
+    ['Lie back', 25, 100, 'M43 107H90', 'M90 107L122 67L143 111H160', 'M43 101L92 87'],
+    ['Curl up', 37, 72, 'M48 87L69 103L90 107', 'M90 107L122 67L143 111H160', 'M48 87L100 77']
+  ],
+  staggered: [
+    ['Offset hands', 141, 45, 'M124 52L81 72', 'M81 72L22 100V111', 'M124 52L103 111M124 52L149 111'],
+    ['Lower', 144, 84, 'M126 85L81 91', 'M81 91L22 100V111', 'M126 85L96 82L103 111M126 85L120 105L149 111']
+  ]
+};
+
+function floorPose(id, [label, x, y, torso, legs, arms]) {
+  return `<figure><svg viewBox="0 0 180 125" role="img" aria-label="${exercises[id][0]} — ${label}">
+    <path d="M8 116H172" stroke="var(--muted)" stroke-width="2"/>
+    ${id === 'chairDip' ? '<path d="M16 38V114M16 79H59V114" fill="none" stroke="var(--muted)" stroke-width="6"/>' : ''}
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${legs}" stroke="var(--ink)" stroke-width="9"/>
+      <path d="${torso}" stroke="var(--accent)" stroke-width="14"/>
+      <path d="${arms}" stroke="var(--ink)" stroke-width="7"/>
+    </g>
+    <circle cx="${x}" cy="${y}" r="11" fill="var(--ink)"/>
+  </svg><figcaption>${label}</figcaption></figure>`;
+}
+
 function poseView(id) {
+  if (floorPoses[id]) return `<div class="poses bar-poses">${floorPoses[id].map(frame => floorPose(id, frame)).join('')}</div>`;
   if (exercises[id][2] === 'expander') return `<div class="poses bar-poses">${expanderPose(id, false)}${expanderPose(id, true)}</div>`;
   if (exercises[id][2] === 'bar') return `<div class="poses bar-poses">${barPose(id, false)}${barPose(id, true)}</div>`;
   const finish = { dive: 'Forward position', trxRow: 'Handles at ribs', trxCurl: 'Hands near temples',
@@ -613,7 +655,7 @@ function activeView(draft) {
 function exerciseCard(item, index) {
   const [name, group, equipment, cue, mode] = exercises[item.exercise];
   const last = previous(item.exercise);
-  const amountLabel = mode === 'seconds' ? 'Seconds / side' : mode === 'each' ? 'Reps / side' : 'Reps';
+  const amountLabel = mode === 'seconds' ? timeUnit(item.exercise, 'Seconds') : mode === 'each' ? 'Reps / side' : 'Reps';
   const alternatives = Object.entries(exercises).filter(([id, exercise]) =>
     id !== item.exercise && exercise[1] === group && available(id, state.equipment));
   return `<details class="card" data-exercise="${index}" ${openExercise === index ? 'open' : ''}>
@@ -672,7 +714,7 @@ function editLog(key, index) {
       ${entry.quick ? '' : '<div class="tiles"><label>Minutes<input type="number" inputmode="numeric" name="minutes" min="0" required></label><label>Seconds<input type="number" inputmode="numeric" name="seconds" min="0" max="59" required></label></div>'}
       ${entry.items.map(({ exercise, sets }, i) => {
         const [name, , equipment, , mode] = exercises[exercise];
-        const unit = mode === 'seconds' ? 'Sec / side' : mode === 'each' ? 'Reps / side' : 'Reps';
+        const unit = mode === 'seconds' ? timeUnit(exercise, 'Sec') : mode === 'each' ? 'Reps / side' : 'Reps';
         if (!sets.some(Boolean)) return '';
         return `<h3>${name}</h3>${sets.map((set, j) => !set ? '' : `
           <div class="set ${['expander', 'dumbbells'].includes(equipment) ? '' : 'single'}" data-slot="${i}-${j}">

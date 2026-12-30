@@ -1,6 +1,11 @@
-export const gear = { dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles', bar: 'Doorway pull-up bar', expander: 'Upper body expander' };
+export const gear = { chair: 'Chair', dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles', bar: 'Doorway pull-up bar', expander: 'Upper body expander' };
 
 export const exercises = {
+  squat: ['Squat', 'Legs', '', 'Keep your heels down and knees tracking over your toes.'],
+  chairDip: ['Chair triceps dip', 'Extra', 'chair', 'Use a sturdy chair braced against a wall. Keep your hips close to the seat.'],
+  plank: ['Plank', 'Abs', '', 'Hold a straight line from head to heels. Log total seconds.', 'seconds'],
+  abdominalCrunch: ['Abdominal crunch', 'Abs', '', 'Curl your shoulders off the floor without pulling on your neck.'],
+  staggered: ['Staggered-arm push-up', 'Push', '', 'Switch the forward hand halfway through. Log total reps.'],
   handles: ['Handle push-up', 'Push', 'handles', 'Brace your trunk and lower under control.'],
   classic: ['Classic push-up', 'Push', '', 'Keep shoulders, hips, and heels in line.'],
   incline: ['Incline push-up', 'Push', '', 'Use a stable raised surface and keep your hips in line.'],

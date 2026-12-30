@@ -13,6 +13,31 @@ function barGuide(grip, movement, release) {
 }
 
 export const guides = {
+  squat: [
+    'Stand with feet about shoulder-width apart and toes turned slightly out.',
+    'Bend your knees and hips together. Sit back and down as far as you comfortably can with both heels planted.',
+    'Press through both feet to stand tall.'
+  ],
+  chairDip: [
+    'Brace a sturdy, non-rolling chair against a wall. Sit on the edge with hands beside your hips and feet flat.',
+    'Slide just off the seat. Bend your elbows back, lowering a short distance with shoulders down.',
+    'Press through your palms to rise. Stop if your shoulders hurt.'
+  ],
+  plank: [
+    'Rest on your forearms with elbows under your shoulders and knees on the floor.',
+    'Brace your middle, tuck your toes and lift your knees. Keep your hips in line with your shoulders and heels.',
+    'Breathe steadily. End the hold when you can no longer keep your position.'
+  ],
+  abdominalCrunch: [
+    'Lie on your back with knees bent, feet flat and arms reaching toward your knees.',
+    'Exhale and curl your ribs toward your pelvis until your shoulder blades lift. Keep your lower back on the floor.',
+    'Pause, then lower your shoulders slowly.'
+  ],
+  staggered: [
+    'Start in a high plank with one hand slightly ahead of its shoulder and the other slightly behind.',
+    'Keep your hips level and bend your elbows to lower your chest. Press back up as one unit.',
+    'Swap hand positions and repeat for the same number of reps. Count each push-up once.'
+  ],
   expSeated: expanderGuide(
     'Sit upright with legs extended, feet together and toes up. Centre the cords across the middle of both shoe soles. Hold one handle in each hand with palms facing inward.',
     'Start with arms extended. Pull both handles toward your waist, keeping elbows close and your torso steady. Stop if the cords shift toward your toes or heels.',
