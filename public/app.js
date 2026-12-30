@@ -1,5 +1,5 @@
 import { profile, parseBackup } from './storage.js';
-import { day, sports, totals, weekly, cardioTotals } from './activity.js';
+import { day, groups, sports, totals, weekly, cardioTotals } from './activity.js';
 import { available, exercises, gear, plans, routine } from './plans.js';
 import { demos, guides } from './guides.js';
 
@@ -14,6 +14,7 @@ let busy = false;
 let progressExercise = '';
 
 let libraryFilter = 'available';
+let targetFilter = 'all';
 let openExercise = 0;
 let editor;
 
@@ -725,14 +726,23 @@ function settingsView() {
 }
 
 function libraryView() {
+  const equipmentOptions = { available: 'My equipment', all: 'All equipment', bodyweight: 'Bodyweight', ...gear };
+  const options = (entries, selected) => entries.map(([value, name]) =>
+    `<option value="${value}" ${value === selected ? 'selected' : ''}>${name}</option>`).join('');
+  const areas = Object.keys(groups);
+  const matches = Object.entries(exercises).filter(([id, entry]) => {
+    const equipmentMatches = libraryFilter === 'available' ? available(id, state.equipment)
+      : libraryFilter === 'all' || libraryFilter === (entry[2] || 'bodyweight');
+    return equipmentMatches && (targetFilter === 'all' || groups[targetFilter].includes(id));
+  });
   return `<h1>Exercise library</h1>
-    <section><label>Show exercises<select id="library-filter">${[['available', 'With my equipment'], ['all', 'All exercises'], ['bar', 'Pull-up bar'], ['expander', 'Upper body expander'], ['Push', 'Push'], ['Pull', 'Pull'], ['Legs', 'Legs'], ['Abs', 'Abs'], ['Extra', 'Upper-body extras']].map(([value, name]) =>
-      `<option value="${value}" ${libraryFilter === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label></section>
-    <section class="grid">${Object.entries(exercises).filter(([id, entry]) =>
-      libraryFilter === 'all' || (['bar', 'expander'].includes(libraryFilter) && entry[2] === libraryFilter) || (available(id, state.equipment) && (libraryFilter === 'available' || entry[1] === libraryFilter)))
-      .map(([id, [name, group, equipment, cue]]) => `<article class="card"><small>${group} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
+    <section class="library-filters">
+      <label>Equipment<select id="library-filter">${options(Object.entries(equipmentOptions), libraryFilter)}</select></label>
+      <label>Target area<select id="target-filter">${options([['all', 'All areas'], ...areas.map(area => [area, area])], targetFilter)}</select></label>
+    </section>
+    <section class="grid">${matches.map(([id, [name, , equipment, cue]]) => `<article class="card"><small>${areas.find(area => groups[area].includes(id))} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
       <details><summary>Set history</summary>${state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
-        .map(item => `<p>${dateLabel(log.date)} · ${item.sets.filter(Boolean).map(set => formatSet(id, set)).join(' · ')}</p>`)).join('') || 'No sets yet.'}</details></article>`).join('') || '<p>No exercises match this filter.</p>'}</section>`;
+        .map(item => `<p>${dateLabel(log.date)} · ${item.sets.filter(Boolean).map(set => formatSet(id, set)).join(' · ')}</p>`)).join('') || 'No sets yet.'}</details></article>`).join('') || '<p>No exercises match both filters. Try All areas or All equipment.</p>'}</section>`;
 }
 
 function updateTimers() {
@@ -780,6 +790,7 @@ app.addEventListener('change', event => {
   if (id === 'auto-rest') return save(next => { next.draft.autoRest = checked; });
   if (id === 'exercise-filter') progressExercise = value;
   else if (id === 'library-filter') libraryFilter = value;
+  else if (id === 'target-filter') targetFilter = value;
   else return;
   render();
 });

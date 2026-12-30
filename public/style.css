@@ -205,3 +205,6 @@ button.danger { background: transparent; color: #ffb79f; border-color: #9b5647; 
 .log-controls { display: flex; gap: .4rem; margin-top: .4rem; }
 .log-controls button { flex: auto; font-size: .88rem; padding-inline: .35rem; }
 #backup label { margin-block: .75rem; }
+.library-filters { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .6rem; }
+.library-filters select { margin-top: .3rem; }
+@media (max-width: 420px) { .library-filters { grid-template-columns: 1fr; } }
