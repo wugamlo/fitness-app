@@ -93,6 +93,74 @@ let undo;
 let renderedDay;
 let quickRestUntil = 0;
 
+function dailyButton(id, logs) {
+  const sets = logs.flatMap(log => log.items.filter(item => item.exercise === id)
+    .flatMap(item => item.sets.filter(Boolean)));
+  if (!sets.length) return quickButton(id);
+  const total = sets.reduce((sum, set) => sum + set.amount, 0);
+  const mode = exercises[id][4];
+  const unit = mode === 'seconds' ? 'sec / side' : mode === 'each' ? 'reps / side' : total === 1 ? 'rep' : 'reps';
+  return `<button class="logged" data-action="quick" data-id="${id}">${exercises[id][0]}
+    <small>${setLabel(sets.length)} · ${total} ${unit}</small></button>`;
+}
+
+function weekStrip() {
+  const offset = (new Date().getDay() + 6) % 7;
+  const active = new Set([...state.workouts, ...(state.cardio || [])].map(log => log.date));
+  return `<div class="week-strip">${['M','T','W','T','F','S','S'].map((letter, i) => {
+    const date = day(i - offset);
+    return `<button data-action="day" data-id="${date}" aria-label="${date} ${active.has(date) ? 'active' : ''}"
+      class="${active.has(date) ? 'filled' : ''}" ${i === offset ? 'aria-current="date"' : ''}>${letter}</button>`;
+  }).join('')}</div>`;
+}
+
+function compareSets(a, b) {
+  return a.load - b.load || a.amount - b.amount;
+}
+
+function personalBest(exercise, candidate, extra = []) {
+  const sets = state.workouts.flatMap(log => log.items.filter(item => item.exercise === exercise)
+    .flatMap(item => item.sets.filter(Boolean))).concat(extra);
+  const best = sets.reduce((top, set) => !top || compareSets(set, top) > 0 ? set : top, null);
+  return best && compareSets(candidate, best) > 0
+    ? `Personal best! ${exercises[exercise][0]} · ${formatSet(exercise, candidate)} (was ${formatSet(exercise, best)})`
+    : '';
+}
+
+function logQuick(exercise, set) {
+  return record('workouts', { quick: true, title: exercises[exercise][0], date: day(), time: timeNow(),
+    duration: 0, items: [{ exercise, sets: [set] }] }, personalBest(exercise, set) || formatSet(exercise, set) + ' saved');
+}
+
+// Export dates belong to this device, independent of the profile in a restored file.
+const backupKey = 'home-fitness-backup:' + location.pathname;
+function backupInfo() {
+  try {
+    return { interval: 30, ...JSON.parse(localStorage.getItem(backupKey)) };
+  } catch {
+    return { interval: 30 };
+  }
+}
+
+function updateBackup(fields) {
+  try {
+    localStorage.setItem(backupKey, JSON.stringify({ ...backupInfo(), ...fields }));
+  } catch {
+    showNotice('Could not store the reminder on this device.');
+  }
+}
+
+function backupReminder() {
+  const { interval, last, later } = backupInfo();
+  if (!interval || later > day()) return '';
+  const dates = [...state.workouts, ...state.stats, ...(state.cardio || [])].map(entry => entry.date);
+  if (!dates.length || (last || dates.sort()[0]) > day(-interval)) return '';
+  return `<section class="card"><h2>Time for a backup?</h2>
+    <p>${last ? 'Last export started on ' + escape(last) + '.' : 'Save a copy of your activity somewhere safe.'}</p>
+    <div class="actions"><button data-action="export">Export backup</button>
+    <button class="secondary" data-action="later">Later</button></div></section>`;
+}
+
 function trainView() {
   const logs = state.workouts.filter(log => log.date === day());
   const cardio = (state.cardio || []).filter(log => log.date === day());
@@ -105,21 +173,22 @@ function trainView() {
     const title = log.sport ? sports[log.sport] : workoutTitle(log);
     const detail = log.sport ? distanceLabel(log.sport, log.distance) + ' · ' + clock(log.duration)
       : log.quick ? formatSet(item.exercise, item.sets[0]) : setLabel(setCount(log)) + ' · ' + clock(log.duration);
-    return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail} ${editButton(log.sport ? 'cardio' : 'workouts', (log.sport ? state.cardio : state.workouts).indexOf(log))}</li>`;
+    return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail} ${log.quick ? `<button class="link" data-action="repeat" data-value="${state.workouts.indexOf(log)}">Repeat set</button> · ` : ''}${editButton(log.sport ? 'cardio' : 'workouts', (log.sport ? state.cardio : state.workouts).indexOf(log))}</li>`;
   });
   renderedDay = day();
   return `<section class="hero daily"><div class="row"><h1 id="greeting">${escape(greeting())}</h1><span class="label">${dateLabel(day())}</span></div>
-    <div class="summary"><span><b>${sets}</b> sets</span><span><b>${reps}</b> reps</span><span><b>${Math.round(cardioTotals(cardio).duration / 60)}</b> min cardio</span></div></section>
+    <div class="summary"><span><b>${sets}</b> sets</span><span><b>${reps}</b> reps</span><span><b>${Math.round(cardioTotals(cardio).duration / 60)}</b> min cardio</span></div>${weekStrip()}</section>
     ${state.draft ? '<p class="actions"><a class="button" href="#active">Resume workout →</a></p>' : ''}
     <section class="card quick"><div class="row"><h2>Quick log</h2><button class="link" data-action="favourites">Edit favourites</button></div>
-    <div class="tiles">${favourites().map(id => quickButton(id)).join('')}<button data-action="more">+ More</button></div>
+    <div class="tiles">${favourites().map(id => dailyButton(id, logs)).join('')}<button data-action="more">+ More</button></div>
     <div class="tiles sports">${Object.entries(sports).map(([id, name]) => `<button data-action="cardio" data-id="${id}">${name}</button>`).join('')}</div>
     <div class="row"><button class="link" data-action="weigh">+ Log weight or body fat</button>
     <button class="link" data-action="quick-rest">Rest 60s</button></div></section>
     ${pick ? `<section class="card"><small>Weekly balance · ${pick.name} · ${pick.count}/${pick.goal} sets</small>
       <h2>Got a minute?</h2><div class="actions">${quickButton(pick.exercise)}${pending.length > 1 ? '<button class="link" data-action="another">Another idea</button>' : ''}</div></section>` : ''}
+    ${backupReminder()}
     <section class="card"><h2>Today’s activity</h2><ul class="clean">${activity.join('') || '<li>Log your first set, run or swim above.</li>'}</ul></section>
-    <p class="actions"><a href="#workouts">Mini workouts &amp; full sessions →</a></p>`;
+    `;
 }
 
 function openSheet(title, content) {
@@ -228,7 +297,7 @@ function strengthView({ strength, balance }) {
   const id = used.includes(progressExercise) ? progressExercise : used[0];
   const logs = state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
     .map(item => ({ date: log.date, sets: item.sets.filter(Boolean) })));
-  const best = logs.flatMap(log => log.sets).sort((a, b) => b.load - a.load || b.amount - a.amount)[0];
+  const best = logs.flatMap(log => log.sets).sort((a, b) => compareSets(b, a))[0];
   return `<section class="card"><h2>This week</h2><p>${setLabel(strength.sets)} · ${strength.reps} reps</p>
     ${bars(balance)}<small>Sets by primary muscle group</small></section>
     <section class="card"><h2>Exercise performance</h2>${best ? `<select id="exercise-filter" aria-label="Exercise">
@@ -578,12 +647,15 @@ function settingsView() {
     <button>Save equipment</button></form></details>
     <button class="link" data-action="favourites">Favourite exercises</button></section>
     <section><h2>Data management</h2>${historyView('history')}${historyView('measurements')}
-    <details class="card"><summary>Backup &amp; restore</summary>
+    <details class="card" id="backup"><summary>Backup &amp; restore</summary>
+      <p>Last export started · ${escape(backupInfo().last || 'Never')}</p>
+      <label>Remind me<select id="backup-interval">${[7, 14, 30, 60, 90, 0].map(n =>
+        `<option value="${n}" ${backupInfo().interval === n ? 'selected' : ''}>${n ? 'Every ' + n + ' days' : 'Off'}</option>`).join('')}</select></label>
       <p>Data stays on this device. Save a backup before clearing site data or changing phones.</p>
       <button data-action="export">Export backup</button>
       <label>Restore from a backup<input type="file" id="restore" accept=".json,application/json"></label>
     </details></section>
-    <section class="card"><h2>Application</h2><p>Home Fitness · v1.3 · Build ${build}</p>
+    <section class="card"><h2>Application</h2><p>Home Fitness · v1.4 · Build ${build}</p>
     <p id="offline-status">${offlineStatus}</p><button class="secondary" data-action="check-update">Check for updates</button></section>`;
 }
 
@@ -631,6 +703,10 @@ function render() {
 window.addEventListener('hashchange', () => { if (state) { showNotice(); render(); window.scrollTo(0, 0); } });
 app.addEventListener('change', event => {
   const { id, value, checked } = event.target;
+  if (id === 'backup-interval') {
+    updateBackup({ interval: Number(value), later: null });
+    return;
+  }
   if (id === 'restore' && event.target.files.length) {
     const file = event.target.files[0];
     event.target.value = '';
@@ -650,11 +726,29 @@ async function record(key, entry, label) {
   });
   if (!saved) return;
   const index = state[key].indexOf(entry);
-  showNotice(label + ' saved ');
+  showNotice(entry.quick ? label : label + ' saved');
   const button = document.createElement('button');
   button.textContent = 'Undo';
   button.onclick = () => save(next => next[key].splice(index, 1));
-  notice.append(button);
+  const controls = document.createElement('div');
+  controls.className = 'log-controls';
+  controls.append(button);
+  if (entry.quick) {
+    const item = entry.items[0];
+    const repeat = document.createElement('button');
+    repeat.textContent = 'Repeat set';
+    repeat.onclick = () => logQuick(item.exercise, item.sets[0]);
+    const rest = document.createElement('button');
+    rest.textContent = 'Rest 60s';
+    rest.onclick = () => {
+      quickRestUntil = Date.now() + 60000;
+      updateTimers();
+      rest.textContent = 'Started';
+      rest.disabled = true;
+    };
+    controls.append(rest, repeat);
+  }
+  notice.append(controls);
   clearTimeout(undo);
   undo = setTimeout(() => { if (button.isConnected) showNotice(); }, 12000);
 }
@@ -704,8 +798,7 @@ app.addEventListener('submit', event => {
     case 'quick': {
       const exercise = form.dataset.id;
       const set = { amount: Number(data.get('amount')), load: Number(data.get('load')) };
-      return record('workouts', { quick: true, title: exercises[exercise][0], date: day(), time: timeNow(),
-        duration: 0, items: [{ exercise, sets: [set] }] }, formatSet(exercise, set));
+      return logQuick(exercise, set);
     }
     case 'cardio': {
       const sport = form.dataset.id;
@@ -789,6 +882,10 @@ app.addEventListener('submit', event => {
       return save(next => { next.draft.items[index].exercise = data.get('exercise'); });
     case 'set': {
       openExercise = index;
+      const exercise = state.draft.items[index].exercise;
+      const set = { amount: Number(data.get('amount')), load: Number(data.get('load')) };
+      const extra = state.draft.items.filter(item => item.exercise === exercise).flatMap(item => item.sets.filter(Boolean));
+      const message = personalBest(exercise, set, extra);
       return save(next => {
         const draft = next.draft;
         const sets = draft.items[index].sets;
@@ -797,8 +894,8 @@ app.addEventListener('submit', event => {
           if (draft.runningSince) draft.restUntil = Date.now() + 60000;
           else draft.restRemaining = 60000;
         }
-        sets[slot] = { amount: Number(data.get('amount')), load: Number(data.get('load')) };
-      });
+        sets[slot] = set;
+      }).then(saved => { if (saved && message) showNotice(message); });
     }
   }
 });
@@ -831,12 +928,22 @@ app.addEventListener('click', event => {
     return button.closest('[data-slot]').remove();
   }
   if (action === 'close') return button.closest('dialog').close();
+  if (action === 'repeat') {
+    const item = state.workouts[value].items[0];
+    return logQuick(item.exercise, item.sets[0]);
+  }
+  if (action === 'later') {
+    updateBackup({ later: day(7) });
+    return render();
+  }
   if (action === 'export') {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'home-strength-v1', state })],
       { type: 'application/json' }));
     link.download = 'home-fitness-' + day() + '.json';
     link.click();
+    updateBackup({ last: day(), later: null });
+    render();
     return setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }
   if (action === 'quick-rest') {

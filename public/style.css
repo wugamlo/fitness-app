@@ -194,3 +194,14 @@ button.danger { background: transparent; color: #ffb79f; border-color: #9b5647; 
 #personal input, #personal select { min-width: 0; max-width: 100%; }
 #greeting { overflow-wrap: anywhere; font-size: clamp(1.7rem, 6vw, 2.4rem); }
 .daily .label { flex-shrink: 0; }
+.week-strip { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: .65rem; }
+.week-strip button { background: transparent; padding: 0; border: 0; color: var(--muted); font-size: .75rem; }
+.week-strip button::after { content: ''; display: block; margin: .25rem auto 0; width: .5rem; height: .5rem; border: 1px solid var(--muted); border-radius: 50%; }
+.week-strip .filled::after { background: var(--accent); border-color: var(--accent); }
+.week-strip [aria-current]::after { outline: 1px solid var(--accent); outline-offset: 3px; }
+.week-strip [aria-current] { color: var(--accent); }
+.tiles .logged { background: var(--accent-wash); color: var(--accent); border-color: #758d51; }
+.logged small { display: block; margin-top: .25rem; font-size: .76rem; color: var(--ink); font-weight: 500; }
+.log-controls { display: flex; gap: .4rem; margin-top: .4rem; }
+.log-controls button { flex: auto; font-size: .88rem; padding-inline: .35rem; }
+#backup label { margin-block: .75rem; }

@@ -8,7 +8,7 @@ Open [Home Fitness](https://wugamlo.github.io/fitness-app/) in Safari on iPhone,
 
 ## Data and backups
 
-Each device and browser storage context has its own IndexedDB profile. Use the installed app consistently. There is no account, cloud sync or automatic migration from SQLite. Clearing website data, removing the app or losing a device can erase the profile. Export a JSON file regularly under **Settings → Backup & restore** and keep it somewhere safe. The file contains your private data in plain text. Restore replaces the local profile after confirmation.
+Each device and browser storage context has its own IndexedDB profile. Use the installed app consistently. There is no account, cloud sync or automatic migration from SQLite. Clearing website data, removing the app or losing a device can erase the profile. Export a JSON file regularly under **Settings → Backup & restore** and keep it somewhere safe. The file contains your private data in plain text. Restore replaces the local profile after confirmation. Backup reminders default to 30 days and can be changed or disabled. The device records when you start an export, so check that the file was saved.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ Run `npm start` with Node.js 24 or later and visit http://localhost:4173. The se
 
 Use the gear to open **Settings → Activity history** or **Measurement history** to edit or delete a log. Remove individual sets before saving a workout correction. Deleting a record requires confirmation. You can also edit activities directly on Today.
 
-- **Today** lets you log single sets with your previous reps and dumbbell load, choose favourites, start a rest timer, or record weight and body fat independently. Use **More** for other movements. Quick sets never advance the workout rotation.
+- **Today** lets you log single sets with your previous reps and dumbbell load, choose favourites, start a rest timer, or record weight and body fat independently. Use **More** for other movements. Quick sets never advance the workout rotation. Favourite buttons show daily totals. Repeat a set from the confirmation or today’s activity. Personal bests compare load first, then reps or hold duration.
 - **Running and Swimming** remember the last distance. Enter minutes and seconds, adjust the date and time if needed, and optionally record heart rate and notes. For a swim, multiply pool length by lengths using the built-in calculator.
 - **Timers** include elapsed workout time with pause and resume, plus a manual or automatic 60-second rest countdown. The countdown is visual. A workout stays open when you reload, and timers continue unless paused.
 - **Workouts** offers a five-minute mini workout and lists the three built-in sessions, which you can rename and start at either length. Create your own routines here by choosing exercises, set counts, order, and a target duration.
