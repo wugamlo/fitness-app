@@ -1,3 +1,10 @@
+function expanderGuide(start, move, finish) {
+  return [
+    'Check the cords and handle locks before use. Start with one cord, keep it clear of your face and respect the stretch limit on your model.',
+    start, move, finish
+  ];
+}
+
 function barGuide(grip, movement, release) {
   return [
     'Check the fit, mounting and load limit against your bar’s instructions. Leave room for your head and feet.',
@@ -6,6 +13,26 @@ function barGuide(grip, movement, release) {
 }
 
 export const guides = {
+  expPull: expanderGuide(
+    'Stand tall with both handles in front of your chest, arms extended and elbows slightly bent.',
+    'Spread your hands apart, keeping your shoulders down and your ribs still. Stop within a comfortable range.',
+    'Bring the handles together slowly without letting the cords snap back.'
+  ),
+  expDiagonal: expanderGuide(
+    'Hold the handles in front of your torso, one slightly higher than the other.',
+    'Reach the higher hand out toward shoulder height and the lower hand toward the opposite hip. Keep your torso facing forward.',
+    'Return slowly. Repeat with the other hand higher. Record the number per direction.'
+  ),
+  expCurl: expanderGuide(
+    'Hold one handle low beside your thigh. With your opposite palm up, grip the other handle and tuck your elbow against your side.',
+    'Keep the low hand still. Bend your working elbow and curl the handle toward your shoulder without leaning back.',
+    'Lower slowly, then switch arms. Log reps per arm.'
+  ),
+  expPress: expanderGuide(
+    'Hold one handle at the opposite shoulder, below your chin. Grip the other near your waist with your working elbow tucked in.',
+    'Keep the upper handle steady. Straighten the working arm toward your thigh without moving your upper arm.',
+    'Bend your elbow slowly to return. Switch arms and log reps per arm.'
+  ),
   pullUp: barGuide(
     'Grip the bar just outside shoulder width, palms away. Start still with arms extended.',
     'Draw your elbows down toward your ribs. Bring your chin above the bar if you can without craning your neck.',

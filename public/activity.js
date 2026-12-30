@@ -3,11 +3,11 @@ import { exercises, available } from './plans.js';
 export const sports = { run: 'Running', swim: 'Swimming' };
 export const groups = {
   Chest: ['handles', 'classic', 'incline', 'close'],
-  Back: ['trxRow', 'dbRow', 'prone', 'scap', 'pullUp', 'chinUp', 'scapPull'],
+  Back: ['trxRow', 'dbRow', 'prone', 'scap', 'pullUp', 'chinUp', 'scapPull', 'expPull'],
   Legs: ['split', 'hinge', 'bridge', 'lunge'],
   Core: ['bug', 'side', 'crunch', 'kneeRaise'],
-  Arms: ['curl', 'trxCurl'],
-  Shoulders: ['lateral', 'dive']
+  Arms: ['curl', 'trxCurl', 'expCurl', 'expPress'],
+  Shoulders: ['lateral', 'dive', 'expDiagonal']
 };
 
 export function day(offset = 0) {

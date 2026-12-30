@@ -68,10 +68,15 @@ async function save(change) {
     busy = false;
   }
 }
+function cordField(value = 1, name = 'load') {
+  return `<label>Cords<select name="${name}">${[1, 2, 3, 4, 5].map(n =>
+    `<option ${n === value ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+}
+
 function formatSet(id, set) {
   const [, , equipment, , mode] = exercises[id];
   const unit = mode === 'seconds' ? 's / side' : mode === 'each' ? ' reps / side' : ' reps';
-  return set.amount + (set.amount === 1 ? unit.replace('reps', 'rep') : unit) + (equipment === 'dumbbells' ? ' at ' + set.load + ' kg each' : '');
+  return set.amount + (set.amount === 1 ? unit.replace('reps', 'rep') : unit) + (equipment === 'expander' ? ' · ' + set.load + (set.load === 1 ? ' cord' : ' cords') : equipment === 'dumbbells' ? ' at ' + set.load + ' kg each' : '');
 }
 function previous(id) {
   return state.workouts.flatMap(workout => workout.items)
@@ -209,7 +214,7 @@ function quickForm(id) {
     <div class="stepper"><button type="button" data-action="minus" aria-label="Decrease">−</button>
     <input name="amount" aria-label="${unit}" type="number" inputmode="numeric" min="1" max="3600" required value="${amount}">
     <button type="button" data-action="plus" aria-label="Increase">+</button></div>
-    ${gear === 'dumbbells' ? `<label>kg per dumbbell<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${last?.load ?? ''}"></label>` : ''}
+    ${gear === 'expander' ? cordField(last?.load) : gear === 'dumbbells' ? `<label>kg per dumbbell<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${last?.load ?? ''}"></label>` : ''}
     <button data-unit="${unit}">Log <span>${amount}</span> ${amount === 1 ? unit.replace('reps', 'rep') : unit}</button></form>`);
 }
 
@@ -431,7 +436,27 @@ function barPose(id, end) {
     </g></svg><figcaption>${label}</figcaption></figure>`;
 }
 
+function expanderPose(id, end) {
+  // Handle coordinates and elbow positions in a front view.
+  const [left, right, elbowL, elbowR] = {
+    expPull: [end ? [-95, 78] : [-45, 80], end ? [95, 78] : [45, 80], [-57, 86], [57, 86]],
+    expDiagonal: [end ? [-90, 60] : [-45, 75], end ? [72, 143] : [40, 110], [-55, 75], [49, 108]],
+    expCurl: [[-37, 159], end ? [40, 68] : [49, 143], [-36, 110], [36, 111]],
+    expPress: [[-25, 68], end ? [40, 159] : [54, 100], [-50, 105], [36, 111]]
+  }[id];
+  return `<figure><svg viewBox="-110 0 220 205" role="img" aria-label="${end ? 'Extended cords' : 'Starting grip'}">
+    <circle cy="31" r="20" fill="#e1eade"/>
+    <path d="M-31 63Q0 49 31 63L24 144H-24Z" fill="#829a88"/>
+    <path d="M-24 144H24L31 205H6L0 167L-6 205H-31Z" fill="#526454"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-27 69L${elbowL}L${left}M27 69L${elbowR}L${right}" stroke="#c5d3c9" stroke-width="14"/>
+      <path d="M${left}L${right}" stroke="#cefa6d" stroke-width="5"/>
+      ${[left,right].map(([x,y]) => `<path d="M${x} ${y-10}v20" stroke="#cefa6d" stroke-width="9"/>`).join('')}
+    </g></svg><figcaption>${end ? 'Extended' : 'Start'}</figcaption></figure>`;
+}
+
 function poseView(id) {
+  if (exercises[id][2] === 'expander') return `<div class="poses bar-poses">${expanderPose(id, false)}${expanderPose(id, true)}</div>`;
   if (exercises[id][2] === 'bar') return `<div class="poses bar-poses">${barPose(id, false)}${barPose(id, true)}</div>`;
   const finish = { dive: 'Forward position', trxRow: 'Handles at ribs', trxCurl: 'Hands near temples',
     classic: 'Lowered', handles: 'Lowered', close: 'Lowered', incline: 'Lowered',
@@ -548,9 +573,9 @@ function exerciseCard(item, index) {
   return `<details class="card" data-exercise="${index}" ${openExercise === index ? 'open' : ''}>
     <summary>${name} <small> · ${item.sets.filter(Boolean).length}/${item.sets.length} sets</small></summary>
     ${poseView(item.exercise)}<p class="muted">${cue}</p>${guideView(item.exercise)}${last ? `<p><small>Last time: ${last.map(set => formatSet(item.exercise, set)).join(' · ')}</small></p>` : ''}
-    ${item.sets.map((set, setIndex) => `<form class="set ${equipment === 'dumbbells' ? '' : 'single'}" data-form="set" data-index="${index}" data-set="${setIndex}">
+    ${item.sets.map((set, setIndex) => `<form class="set ${['expander', 'dumbbells'].includes(equipment) ? '' : 'single'}" data-form="set" data-index="${index}" data-set="${setIndex}">
       <label>Set ${setIndex + 1} · ${amountLabel}<input name="amount" type="number" inputmode="numeric" min="1" max="3600" required value="${set?.amount ?? ''}" placeholder="${last?.[setIndex]?.amount ?? (mode === 'seconds' ? '20–40' : equipment === 'bar' ? 'Reps' : '8–12')}"></label>
-      ${equipment === 'dumbbells' ? `<label>kg each<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${set?.load ?? ''}" placeholder="${last?.[setIndex]?.load ?? ''}"></label>` : ''}
+      ${equipment === 'expander' ? cordField(set?.load ?? last?.[setIndex]?.load ?? last?.at(-1)?.load) : equipment === 'dumbbells' ? `<label>kg each<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${set?.load ?? ''}" placeholder="${last?.[setIndex]?.load ?? ''}"></label>` : ''}
       <button class="${set ? 'secondary' : ''}">${set ? 'Update' : 'Log set'}</button></form>`).join('')}
     ${alternatives.length && !item.sets.some(Boolean) ? `<form class="set single" data-form="swap" data-index="${index}">
       <label>Swap exercise<select name="exercise" required><option value="">Choose a variation</option>${alternatives.map(([id, exercise]) => `<option value="${id}">${exercise[0]}</option>`).join('')}</select></label><button class="secondary">Swap</button></form>` : ''}</details>`;
@@ -604,9 +629,9 @@ function editLog(key, index) {
         const unit = mode === 'seconds' ? 'Sec / side' : mode === 'each' ? 'Reps / side' : 'Reps';
         if (!sets.some(Boolean)) return '';
         return `<h3>${name}</h3>${sets.map((set, j) => !set ? '' : `
-          <div class="set ${equipment === 'dumbbells' ? '' : 'single'}" data-slot="${i}-${j}">
+          <div class="set ${['expander', 'dumbbells'].includes(equipment) ? '' : 'single'}" data-slot="${i}-${j}">
           <label>${unit}<input name="amount-${i}-${j}" value="${set.amount}" type="number" inputmode="numeric" min="1" max="3600" required></label>
-          ${equipment === 'dumbbells' ? `<label>kg each<input type="number" inputmode="decimal" min="0.1" max="200" step="0.1" name="load-${i}-${j}" value="${set.load}" required></label>` : ''}
+          ${equipment === 'expander' ? cordField(set.load, `load-${i}-${j}`) : equipment === 'dumbbells' ? `<label>kg each<input type="number" inputmode="decimal" min="0.1" max="200" step="0.1" name="load-${i}-${j}" value="${set.load}" required></label>` : ''}
           ${setCount(entry) > 1 ? '<button type="button" class="secondary" data-action="remove-set">Remove</button>' : ''}</div>`).join('')}`;
       }).join('')}<button>Save changes</button></form>`);
   }
@@ -661,10 +686,10 @@ function settingsView() {
 
 function libraryView() {
   return `<h1>Exercise library</h1>
-    <section><label>Show exercises<select id="library-filter">${[['available', 'With my equipment'], ['all', 'All exercises'], ['bar', 'Pull-up bar'], ['Push', 'Push'], ['Pull', 'Pull'], ['Legs', 'Legs'], ['Abs', 'Abs'], ['Extra', 'Upper-body extras']].map(([value, name]) =>
+    <section><label>Show exercises<select id="library-filter">${[['available', 'With my equipment'], ['all', 'All exercises'], ['bar', 'Pull-up bar'], ['expander', 'Upper body expander'], ['Push', 'Push'], ['Pull', 'Pull'], ['Legs', 'Legs'], ['Abs', 'Abs'], ['Extra', 'Upper-body extras']].map(([value, name]) =>
       `<option value="${value}" ${libraryFilter === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label></section>
     <section class="grid">${Object.entries(exercises).filter(([id, entry]) =>
-      libraryFilter === 'all' || (libraryFilter === 'bar' && entry[2] === 'bar') || (available(id, state.equipment) && (libraryFilter === 'available' || entry[1] === libraryFilter)))
+      libraryFilter === 'all' || (['bar', 'expander'].includes(libraryFilter) && entry[2] === libraryFilter) || (available(id, state.equipment) && (libraryFilter === 'available' || entry[1] === libraryFilter)))
       .map(([id, [name, group, equipment, cue]]) => `<article class="card"><small>${group} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
       <details><summary>Set history</summary>${state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
         .map(item => `<p>${dateLabel(log.date)} · ${item.sets.filter(Boolean).map(set => formatSet(id, set)).join(' · ')}</p>`)).join('') || 'No sets yet.'}</details></article>`).join('') || '<p>No exercises match this filter.</p>'}</section>`;

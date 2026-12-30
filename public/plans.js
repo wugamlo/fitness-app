@@ -1,4 +1,4 @@
-export const gear = { dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles', bar: 'Doorway pull-up bar' };
+export const gear = { dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles', bar: 'Doorway pull-up bar', expander: 'Upper body expander' };
 
 export const exercises = {
   handles: ['Handle push-up', 'Push', 'handles', 'Brace your trunk and lower under control.'],
@@ -6,6 +6,10 @@ export const exercises = {
   incline: ['Incline push-up', 'Push', '', 'Use a stable raised surface and keep your hips in line.'],
   dive: ['Dive-bomber push-up', 'Push', '', 'Start with hips high and sweep forward slowly through a comfortable range.'],
   close: ['Close-grip push-up', 'Push', '', 'Place hands slightly inside shoulder width and keep elbows close.'],
+  expPull: ['Expander pull-apart', 'Pull', 'expander', 'Pull the handles apart at chest height with soft elbows.'],
+  expDiagonal: ['Diagonal pull-apart', 'Pull', 'expander', 'Pull one hand up and the other down. Log reps per direction.', 'each'],
+  expCurl: ['Expander curl', 'Extra', 'expander', 'Hold one handle low and curl the other toward your shoulder.', 'each'],
+  expPress: ['Expander triceps pressdown', 'Extra', 'expander', 'Keep the upper handle still and straighten the working arm.', 'each'],
   pullUp: ['Pull-up', 'Pull', 'bar', 'Palms away. Pull your elbows down without swinging.'],
   chinUp: ['Chin-up', 'Pull', 'bar', 'Palms facing you. Keep your elbows near your sides.'],
   scapPull: ['Scapular pull-up', 'Pull', 'bar', 'Keep your elbows straight and move only through your shoulders.'],
