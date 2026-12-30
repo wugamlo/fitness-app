@@ -436,7 +436,24 @@ function barPose(id, end) {
     </g></svg><figcaption>${label}</figcaption></figure>`;
 }
 
+function sideExpanderPose(curl, end) {
+  const hand = curl ? (end ? '95 56' : '104 114') : (end ? '153 68' : '88 68');
+  const elbow = curl ? '64 88' : end ? '108 70' : '42 93';
+  const label = !end ? 'Start' : curl ? 'Curl' : 'Press forward';
+  return `<figure><svg viewBox="0 0 180 214" role="img" aria-label="${label}, side view">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M60 106L${curl ? '45 153L40 195' : '35 153L17 195'}h17" stroke="#526454" stroke-width="14"/>
+      <path d="M65 106L${curl ? '69 153L68 195' : '101 153L111 195'}h21" stroke="#aab8ad" stroke-width="15"/>
+      <path d="M63 50V109" stroke="#829a88" stroke-width="32"/>
+      <circle cx="64" cy="24" r="15" fill="#e1eade"/><path d="M79 21l5 7h-6" fill="#e1eade"/>
+      <path d="M64 54L${elbow}L${hand}" stroke="#c5d3c9" stroke-width="13"/>
+      <path d="${curl ? 'M73 202H84L81 185' : 'M53 59Q36 61 48 69'}L${hand}" stroke="#cefa6d" stroke-width="4"/>
+      <path d="M${hand} m0 -7v14" stroke="#cefa6d" stroke-width="8"/>
+    </g></svg><figcaption>${label}</figcaption></figure>`;
+}
+
 function expanderPose(id, end) {
+  if (id === 'expFootCurl' || id === 'expChest') return sideExpanderPose(id === 'expFootCurl', end);
   // Handle coordinates and elbow positions in a front view.
   const [left, right, elbowL, elbowR] = {
     expPull: [end ? [-95, 78] : [-45, 80], end ? [95, 78] : [45, 80], [-57, 86], [57, 86]],

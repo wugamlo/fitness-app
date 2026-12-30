@@ -23,6 +23,16 @@ export const guides = {
     'Reach the higher hand out toward shoulder height and the lower hand toward the opposite hip. Keep your torso facing forward.',
     'Return slowly. Repeat with the other hand higher. Record the number per direction.'
   ),
+  expFootCurl: expanderGuide(
+    'Slip one shoe through the lower handle. Plant the foot flat with the grip securely under your midfoot. Hold the other handle on that side, palm forward.',
+    'Keep your upper arm still and bend your elbow to curl the handle upward. Stop if the lower grip shifts or you reach the stretch limit.',
+    'Lower slowly. Release all tension before changing sides. Log reps per arm.'
+  ),
+  expChest: expanderGuide(
+    'With one handle in each hand, place the cords across your upper back below the shoulders, away from your neck. Start with your hands beside your chest.',
+    'Stand in a staggered stance. Press both handles forward at chest height, keeping your elbows slightly below your shoulders. Only use the range the cords allow.',
+    'Bring both hands back slowly. Stop if the cords ride upward. Count each two-handed press as one rep.'
+  ),
   expCurl: expanderGuide(
     'Hold one handle low beside your thigh. With your opposite palm up, grip the other handle and tuck your elbow against your side.',
     'Keep the low hand still. Bend your working elbow and curl the handle toward your shoulder without leaning back.',

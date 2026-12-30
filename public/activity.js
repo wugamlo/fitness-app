@@ -2,11 +2,11 @@ import { exercises, available } from './plans.js';
 
 export const sports = { run: 'Running', swim: 'Swimming' };
 export const groups = {
-  Chest: ['handles', 'classic', 'incline', 'close'],
+  Chest: ['handles', 'classic', 'incline', 'close', 'expChest'],
   Back: ['trxRow', 'dbRow', 'prone', 'scap', 'pullUp', 'chinUp', 'scapPull', 'expPull'],
   Legs: ['split', 'hinge', 'bridge', 'lunge'],
   Core: ['bug', 'side', 'crunch', 'kneeRaise'],
-  Arms: ['curl', 'trxCurl', 'expCurl', 'expPress'],
+  Arms: ['curl', 'trxCurl', 'expCurl', 'expPress', 'expFootCurl'],
   Shoulders: ['lateral', 'dive', 'expDiagonal']
 };
 
