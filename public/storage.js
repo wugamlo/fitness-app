@@ -42,10 +42,20 @@ const workout = log => dated(log) && items(log.items, item => Array.isArray(item
   item.sets.every(set => set === null || (positive(set.amount) && Number.isFinite(set.load)))) &&
   (!log.quick || log.items[0].sets[0]);
 
+function validPersonal(personal) {
+  if (personal === undefined) return true;
+  return personal && typeof personal === 'object' && !Array.isArray(personal) &&
+    (personal.name === undefined || (typeof personal.name === 'string' && personal.name.length <= 40)) &&
+    (personal.goal === undefined || typeof personal.goal === 'string') &&
+    (personal.sex === undefined || ['Male', 'Female'].includes(personal.sex)) &&
+    (personal.height === undefined || (positive(personal.height) && personal.height <= 300)) &&
+    (personal.birthday === undefined || (typeof personal.birthday === 'string' && dated({ date: personal.birthday })));
+}
+
 export function parseBackup(text) {
   try {
     const { format, state: s } = JSON.parse(text);
-    if (format === 'home-strength-v1' && s.workouts.every(log => workout(log) && Number.isFinite(log.duration)) &&
+    if (format === 'home-strength-v1' && validPersonal(s.personal) && s.workouts.every(log => workout(log) && Number.isFinite(log.duration)) &&
         s.stats.every(stat => dated(stat) && ['weight', 'bodyFat'].every(key => stat[key] === undefined || positive(stat[key]))) &&
         s.equipment.every(id => Object.hasOwn(gear, id)) && (s.favourites ?? []).every(exercise) &&
         (s.cardio ?? []).every(e => dated(e) && ['swim', 'run'].includes(e.sport) &&

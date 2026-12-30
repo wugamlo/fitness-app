@@ -16,6 +16,8 @@ Run `npm start` with Node.js 24 or later and visit http://localhost:4173. The se
 
 ## Use the app
 
+**Settings → Personal profile** stores optional first name, biological sex, birthday, height and fitness goal. Backups include these details. Today uses your first name. Progress → Body calculates BMI from height and the latest weight in the period. Estimated fat and lean mass use the most recent same-day weight and body fat pair. FFMI also requires height.
+
 Use the gear to open **Settings → Activity history** or **Measurement history** to edit or delete a log. Remove individual sets before saving a workout correction. Deleting a record requires confirmation. You can also edit activities directly on Today.
 
 - **Today** lets you log single sets with your previous reps and dumbbell load, choose favourites, start a rest timer, or record weight and body fat independently. Use **More** for other movements. Quick sets never advance the workout rotation.

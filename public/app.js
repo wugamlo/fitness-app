@@ -108,7 +108,7 @@ function trainView() {
     return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail} ${editButton(log.sport ? 'cardio' : 'workouts', (log.sport ? state.cardio : state.workouts).indexOf(log))}</li>`;
   });
   renderedDay = day();
-  return `<section class="hero daily"><div class="row"><h1>Today</h1><span class="label">${dateLabel(day())}</span></div>
+  return `<section class="hero daily"><div class="row"><h1 id="greeting">${escape(greeting())}</h1><span class="label">${dateLabel(day())}</span></div>
     <div class="summary"><span><b>${sets}</b> sets</span><span><b>${reps}</b> reps</span><span><b>${Math.round(cardioTotals(cardio).duration / 60)}</b> min cardio</span></div></section>
     ${state.draft ? '<p class="actions"><a class="button" href="#active">Resume workout →</a></p>' : ''}
     <section class="card quick"><div class="row"><h2>Quick log</h2><button class="link" data-action="favourites">Edit favourites</button></div>
@@ -250,9 +250,56 @@ function cardioView({ cardio }) {
     <ul class="clean">${entries.slice(0, 5).map(e => `<li>${dateLabel(e.date)} · ${cardioSummary(id, e)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
+const fitnessGoals = ['Build muscle', 'Increase strength', 'Reduce body fat', 'Improve endurance',
+  'General fitness', 'Maintain an active lifestyle'];
+
+function greeting() {
+  const hour = new Date().getHours();
+  const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  return state.personal?.name ? `Good ${part}, ${state.personal.name}` : 'Today';
+}
+
+function personalSettings() {
+  const { name, birthday, height, sex, goal } = state.personal || {};
+  const today = day();
+  const age = birthday && Number(today.slice(0, 4)) - Number(birthday.slice(0, 4)) -
+    Number(today.slice(5) < birthday.slice(5));
+  const options = (values, selected) => values.map(value =>
+    `<option ${value === selected ? 'selected' : ''}>${value}</option>`).join('');
+  return `<details class="card" id="personal"><summary>Personal profile${birthday ? ' · Age ' + age : ''}</summary>
+    <form data-form="personal">
+      <small>All fields are optional. Your profile stays on this device and is included in exported backups.</small>
+      <label>First name<input name="name" autocomplete="given-name" maxlength="40" value="${escape(name)}"></label>
+      <label>Biological sex<select name="sex"><option value="">—</option>${options(['Male', 'Female'], sex)}</select></label>
+      <label>Date of birth<input type="date" name="birthday" min="1900-01-01" max="${today}" value="${escape(birthday)}"></label>
+      <label>Height (cm)<input type="number" inputmode="decimal" name="height" min="1" max="300" step="0.1" value="${escape(height)}"></label>
+      <label>Primary fitness goal<select name="goal"><option value="">—</option>${options(fitnessGoals, goal)}</select></label>
+      <button>Save profile</button>
+    </form></details>`;
+}
+
+function composition(from) {
+  const weights = readings('weight', from);
+  const latest = weights.at(-1);
+  const pair = weights.filter(point => point.bodyFat).at(-1);
+  const square = (state.personal?.height / 100) ** 2;
+  if (!latest || (!square && !pair)) return '';
+  const row = (label, value, unit) => `<div class="row"><span>${label}</span><strong>${value.toFixed(1)} ${unit}</strong></div>`;
+  const fat = pair && pair.weight * pair.bodyFat / 100;
+  const lean = pair && pair.weight - fat;
+  return `<section class="card"><h2>Body composition</h2>
+    ${square ? `<small>Latest weight · ${latest.date}</small>${row('BMI', latest.weight / square, 'kg/m²')}` : ''}
+    ${pair ? `<p class="muted">Weight and body fat · ${pair.date}</p>
+      ${row('Estimated fat mass', fat, 'kg')}${row('Estimated lean mass', lean, 'kg')}
+      ${square ? row('Fat-free mass index (FFMI)', lean / square, 'kg/m²') : '<small>Add height in Settings for BMI and FFMI.</small>'}
+      <small>Estimates depend on the accuracy of your body fat reading.</small>`
+    : '<small>Record weight and body fat on the same day to see mass estimates.</small>'}</section>`;
+}
+
 function bodyView() {
   const ranges = { '4 weeks': day(-27), '3 months': day(-89), '1 year': day(-364), All: '' };
   return `<section>${selector('period', Object.keys(ranges), period)}</section>
+    ${composition(ranges[period])}
     ${Object.keys(measurements).map(key => {
       const points = readings(key, ranges[period]);
       const summary = measurement(key, points);
@@ -523,7 +570,7 @@ async function changeLog(form, replacement) {
 
 function settingsView() {
   const goals = targets(weekly(state));
-  return `<h1>Settings</h1>
+  return `<h1>Settings</h1>${personalSettings()}
     <section class="card"><h2>Training</h2><details><summary>Edit weekly goals</summary><form data-form="goals"><p>Use 0 to turn off a target.</p><div class="form-grid">
     ${goals.map(({ name, goal }) => `<label>${name}<input name="${name}" type="number" inputmode="numeric" min="0" max="999" required value="${goal}"></label>`).join('')}</div><button>Save goals</button></form></details>
     <details><summary>My equipment</summary><form data-form="equipment">
@@ -536,7 +583,7 @@ function settingsView() {
       <button data-action="export">Export backup</button>
       <label>Restore from a backup<input type="file" id="restore" accept=".json,application/json"></label>
     </details></section>
-    <section class="card"><h2>Application</h2><p>Home Fitness · v1.2 · Build ${build}</p>
+    <section class="card"><h2>Application</h2><p>Home Fitness · v1.3 · Build ${build}</p>
     <p id="offline-status">${offlineStatus}</p><button class="secondary" data-action="check-update">Check for updates</button></section>`;
 }
 
@@ -554,6 +601,8 @@ function libraryView() {
 function updateTimers() {
   const rest = app.querySelector('[data-action="quick-rest"]');
   if (rest) {
+    const heading = document.querySelector('#greeting');
+    if (heading.textContent !== greeting()) heading.textContent = greeting();
     const left = Math.ceil((quickRestUntil - Date.now()) / 1000);
     const label = left > 0 ? clock(left) + ' ×' : quickRestUntil ? 'Ready ✓' : 'Rest 60s';
     if (rest.textContent !== label) rest.textContent = label;
@@ -644,6 +693,10 @@ app.addEventListener('submit', event => {
       });
       return changeLog(form, log);
     }
+    case 'personal': return save(next => {
+      next.personal = Object.fromEntries([...data].map(([key, value]) => [key, value.trim()]).filter(([, value]) => value));
+      if (next.personal.height) next.personal.height = Number(next.personal.height);
+    }).then(saved => { if (saved) showNotice('Profile saved.'); });
     case 'goals': return save(next => {
       next.goals = Object.fromEntries([...data].map(([key, value]) => [key, Number(value)]));
     });
