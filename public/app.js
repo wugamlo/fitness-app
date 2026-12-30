@@ -536,10 +536,20 @@ function exerciseCard(item, index) {
       <label>Swap exercise<select name="exercise" required><option value="">Choose a variation</option>${alternatives.map(([id, exercise]) => `<option value="${id}">${exercise[0]}</option>`).join('')}</select></label><button class="secondary">Swap</button></form>` : ''}</details>`;
 }
 
+function prefillMeasurements(form) {
+  const date = form.elements.date.value;
+  for (const key of Object.keys(measurements)) {
+    const input = form.elements[key];
+    if (input.value !== input.defaultValue) continue;
+    const latest = readings(key).findLast(entry => entry.date <= date);
+    input.value = input.defaultValue = latest?.[key] ?? '';
+  }
+}
+
 function statsForm() {
   return `<form data-form="stats"><div class="form-grid"><label>Date<input type="date" name="date" value="${day()}" max="${day()}" required></label>
       ${Object.entries(measurements).map(([id, label]) => `<label>${label}<input type="number" inputmode="decimal" min="0.1" max="${id === 'bodyFat' ? '100' : '999'}" step="0.1" name="${id}"></label>`).join('')}</div>
-      <div class="actions"><button>Save measurements</button><small>Enter any measurements you want to log. Saving on the same date updates the fields you enter.</small></div></form>`;
+      <div class="actions"><button>Save measurements</button><small>Review the latest values. Clear any field you want to skip.</small></div></form>`;
 }
 
 function editButton(key, index) {
@@ -692,6 +702,10 @@ function render() {
 window.addEventListener('hashchange', () => { if (state) { showNotice(); render(); window.scrollTo(0, 0); } });
 app.addEventListener('change', event => {
   const { id, value, checked } = event.target;
+  const form = event.target.form;
+  if (event.target.name === 'date' && value && form?.dataset.form === 'stats' && !form.dataset.key) {
+    prefillMeasurements(form);
+  }
   if (id === 'backup-interval') {
     updateBackup({ interval: Number(value), later: null });
     return;
@@ -943,7 +957,10 @@ app.addEventListener('click', event => {
   if (action === 'quick') return quickForm(id);
   if (action === 'cardio') return cardioForm(id);
   if (action === 'another') { suggestion++; return render(); }
-  if (action === 'weigh') return openSheet('Body measurements', statsForm());
+  if (action === 'weigh') {
+    openSheet('Body measurements', statsForm());
+    return prefillMeasurements(app.querySelector('dialog form'));
+  }
   if (action === 'more') return openSheet('Log a set', `<div class="tiles">${eligible().map(id => quickButton(id, exerciseLabel(id))).join('')}</div>`);
   if (action === 'favourites') return openSheet('Favourites', `<form data-form="favourites">
     ${eligible().map(id => `<label class="check"><input type="checkbox" name="ids" value="${id}" ${favourites().includes(id) ? 'checked' : ''}>${exerciseLabel(id)}</label>`).join('')}
