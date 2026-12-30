@@ -202,6 +202,7 @@ button.danger { background: transparent; color: #ffb79f; border-color: #9b5647; 
 .week-strip [aria-current] { color: var(--accent); }
 .tiles .logged { background: var(--accent-wash); color: var(--accent); border-color: #758d51; }
 .logged small { display: block; margin-top: .25rem; font-size: .76rem; color: var(--ink); font-weight: 500; }
+small.equipment { display: block; margin-top: .15rem; font-size: .76rem; font-weight: 400; }
 .log-controls { display: flex; gap: .4rem; margin-top: .4rem; }
 .log-controls button { flex: auto; font-size: .88rem; padding-inline: .35rem; }
 #backup label { margin-block: .75rem; }
