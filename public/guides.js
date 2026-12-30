@@ -1,4 +1,31 @@
+function barGuide(grip, movement, release) {
+  return [
+    'Check the fit, mounting and load limit against your bar’s instructions. Leave room for your head and feet.',
+    grip, movement, release
+  ];
+}
+
 export const guides = {
+  pullUp: barGuide(
+    'Grip the bar just outside shoulder width, palms away. Start still with arms extended.',
+    'Draw your elbows down toward your ribs. Bring your chin above the bar if you can without craning your neck.',
+    'Lower slowly to straight arms. Pause before the next rep.'
+  ),
+  chinUp: barGuide(
+    'Grip the bar about shoulder width apart, palms toward you. Start still with arms extended.',
+    'Pull your elbows toward your sides and lift your chest toward the bar. Keep your neck neutral.',
+    'Lower under control until your arms straighten. Let any swing settle.'
+  ),
+  scapPull: barGuide(
+    'Take an overhand grip and hang with straight arms. Keep your feet lightly supported if needed.',
+    'Draw your shoulders down away from your ears. Your body rises only slightly. Keep your elbows straight.',
+    'Slowly let your shoulders rise again. Count one controlled lift and return as one rep.'
+  ),
+  kneeRaise: barGuide(
+    'Take an overhand grip. Settle into a still hang with your shoulders engaged.',
+    'Bend your knees and bring them toward your chest, gently curling your pelvis upward.',
+    'Lower your legs slowly and pause until still. Avoid kicking for momentum.'
+  ),
   handles: [
     'Set two stable handles slightly wider than your shoulders. Grip them firmly and step back into a plank.',
     'Bend your elbows back at a slight angle and lower your chest between the handles. Stop at a depth you can control.',

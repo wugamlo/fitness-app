@@ -71,7 +71,7 @@ async function save(change) {
 function formatSet(id, set) {
   const [, , equipment, , mode] = exercises[id];
   const unit = mode === 'seconds' ? 's / side' : mode === 'each' ? ' reps / side' : ' reps';
-  return set.amount + unit + (equipment === 'dumbbells' ? ' at ' + set.load + ' kg each' : '');
+  return set.amount + (set.amount === 1 ? unit.replace('reps', 'rep') : unit) + (equipment === 'dumbbells' ? ' at ' + set.load + ' kg each' : '');
 }
 function previous(id) {
   return state.workouts.flatMap(workout => workout.items)
@@ -134,14 +134,14 @@ function quickForm(id) {
   const [name, , gear, , mode] = exercises[id];
   const last = previous(id)?.at(-1);
   const unit = mode === 'seconds' ? 'seconds / side' : mode === 'each' ? 'reps / side' : 'reps';
-  const amount = last?.amount ?? (mode === 'seconds' ? 30 : 10);
+  const amount = last?.amount ?? (mode === 'seconds' ? 30 : gear === 'bar' ? 1 : 10);
   openSheet(name, `<form data-form="quick" data-id="${id}">
     <small>${last ? 'Last set · ' + formatSet(id, last) : 'Adjust your first set'}</small>
     <div class="stepper"><button type="button" data-action="minus" aria-label="Decrease">−</button>
     <input name="amount" aria-label="${unit}" type="number" inputmode="numeric" min="1" max="3600" required value="${amount}">
     <button type="button" data-action="plus" aria-label="Increase">+</button></div>
     ${gear === 'dumbbells' ? `<label>kg per dumbbell<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${last?.load ?? ''}"></label>` : ''}
-    <button>Log <span>${amount}</span> ${unit}</button></form>`);
+    <button data-unit="${unit}">Log <span>${amount}</span> ${amount === 1 ? unit.replace('reps', 'rep') : unit}</button></form>`);
 }
 
 function cardioForm(id) {
@@ -290,7 +290,33 @@ function guideView(id) {
     ${demo ? `<a href="${demo[1]}" target="_blank" rel="noopener noreferrer">${demo[0]} ↗</a>` : ''}</details>`;
 }
 
+function barPose(id, end) {
+  const pulling = end && ['pullUp', 'chinUp'].includes(id);
+  const knees = end && id === 'kneeRaise';
+  const height = pulling ? 54 : end && id === 'scapPull' ? 100 : 111;
+  const grip = id === 'chinUp' ? 34 : 51;
+  const elbow = pulling ? 49 : 42;
+  const label = !end ? (id === 'chinUp' ? 'Palms toward you' : 'Palms away')
+    : knees ? 'Knees raised' : id === 'scapPull' ? 'Shoulders down' : 'Chin above bar';
+  return `<figure><svg viewBox="-110 0 220 310" aria-label="${label}" role="img">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-94 300V10H94V300" stroke="#39483d" stroke-width="5"/>
+      <path d="M-94 39H94" stroke="#aab8ad" stroke-width="8"/>
+      <g transform="translate(0 ${height})">
+        <path d="M0 -14V58" stroke="#aab8ad" stroke-width="18"/>
+        <circle cy="-34" r="16" fill="#e1eade"/>
+        <path d="M-25 0Q0 -10 25 0L16 62H-16Z" fill="#829a88"/>
+        ${[-1, 1].map(side => `<g transform="scale(${side} 1)">
+          <path d="M10 62L${knees ? '29 45L17 91' : '13 119L12 169'}h10" stroke="${knees ? '#cefa6d' : '#aab8ad'}" stroke-width="15"/>
+          <path d="M24 2L${elbow} ${pulling ? 24 : -32}L${grip} ${39 - height}" stroke="${knees ? '#aab8ad' : '#cefa6d'}" stroke-width="12"/>
+          <circle cx="${grip}" cy="${39 - height}" r="8" fill="#e1eade"/>
+        </g>`).join('')}
+      </g>
+    </g></svg><figcaption>${label}</figcaption></figure>`;
+}
+
 function poseView(id) {
+  if (exercises[id][2] === 'bar') return `<div class="poses bar-poses">${barPose(id, false)}${barPose(id, true)}</div>`;
   const finish = { dive: 'Forward position', trxRow: 'Handles at ribs', trxCurl: 'Hands near temples',
     classic: 'Lowered', handles: 'Lowered', close: 'Lowered', incline: 'Lowered',
     side: 'Hold position', bug: 'Reach', bridge: 'Lifted', crunch: 'Pelvis curled' }[id] || 'End';
@@ -407,7 +433,7 @@ function exerciseCard(item, index) {
     <summary>${name} <small> · ${item.sets.filter(Boolean).length}/${item.sets.length} sets</small></summary>
     ${poseView(item.exercise)}<p class="muted">${cue}</p>${guideView(item.exercise)}${last ? `<p><small>Last time: ${last.map(set => formatSet(item.exercise, set)).join(' · ')}</small></p>` : ''}
     ${item.sets.map((set, setIndex) => `<form class="set ${equipment === 'dumbbells' ? '' : 'single'}" data-form="set" data-index="${index}" data-set="${setIndex}">
-      <label>Set ${setIndex + 1} · ${amountLabel}<input name="amount" type="number" inputmode="numeric" min="1" max="3600" required value="${set?.amount ?? ''}" placeholder="${last?.[setIndex]?.amount ?? (mode === 'seconds' ? '20–40' : '8–12')}"></label>
+      <label>Set ${setIndex + 1} · ${amountLabel}<input name="amount" type="number" inputmode="numeric" min="1" max="3600" required value="${set?.amount ?? ''}" placeholder="${last?.[setIndex]?.amount ?? (mode === 'seconds' ? '20–40' : equipment === 'bar' ? 'Reps' : '8–12')}"></label>
       ${equipment === 'dumbbells' ? `<label>kg each<input name="load" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" required value="${set?.load ?? ''}" placeholder="${last?.[setIndex]?.load ?? ''}"></label>` : ''}
       <button class="${set ? 'secondary' : ''}">${set ? 'Update' : 'Log set'}</button></form>`).join('')}
     ${alternatives.length && !item.sets.some(Boolean) ? `<form class="set single" data-form="swap" data-index="${index}">
@@ -516,10 +542,10 @@ function settingsView() {
 
 function libraryView() {
   return `<h1>Exercise library</h1>
-    <section><label>Show exercises<select id="library-filter">${[['available', 'With my equipment'], ['all', 'All exercises'], ['Push', 'Push'], ['Pull', 'Pull'], ['Legs', 'Legs'], ['Abs', 'Abs'], ['Extra', 'Upper-body extras']].map(([value, name]) =>
+    <section><label>Show exercises<select id="library-filter">${[['available', 'With my equipment'], ['all', 'All exercises'], ['bar', 'Pull-up bar'], ['Push', 'Push'], ['Pull', 'Pull'], ['Legs', 'Legs'], ['Abs', 'Abs'], ['Extra', 'Upper-body extras']].map(([value, name]) =>
       `<option value="${value}" ${libraryFilter === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label></section>
     <section class="grid">${Object.entries(exercises).filter(([id, entry]) =>
-      libraryFilter === 'all' || (available(id, state.equipment) && (libraryFilter === 'available' || entry[1] === libraryFilter)))
+      libraryFilter === 'all' || (libraryFilter === 'bar' && entry[2] === 'bar') || (available(id, state.equipment) && (libraryFilter === 'available' || entry[1] === libraryFilter)))
       .map(([id, [name, group, equipment, cue]]) => `<article class="card"><small>${group} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
       <details><summary>Set history</summary>${state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
         .map(item => `<p>${dateLabel(log.date)} · ${item.sets.filter(Boolean).map(set => formatSet(id, set)).join(' · ')}</p>`)).join('') || 'No sets yet.'}</details></article>`).join('') || '<p>No exercises match this filter.</p>'}</section>`;
@@ -588,7 +614,9 @@ app.addEventListener('input', event => {
   const input = event.target;
   const form = input.form;
   if (form?.dataset.form === 'quick' && input.name === 'amount') {
-    form.querySelector('span').textContent = input.value;
+    const button = form.querySelector('[data-unit]');
+    const unit = button.dataset.unit;
+    button.textContent = 'Log ' + input.value + ' ' + (input.value === '1' ? unit.replace('reps', 'rep') : unit);
   }
   if (form?.dataset.form === 'cardio' && form.elements.lengths) {
     const { distance, pool, lengths } = form.elements;

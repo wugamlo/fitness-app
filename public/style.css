@@ -189,3 +189,4 @@ button.danger { background: transparent; color: #ffb79f; border-color: #9b5647; 
 .trend circle { fill: var(--accent); stroke: var(--surface); }
 .card .row + .row { margin-top: .6rem; }
 .card > summary, .card details > summary { min-height: 44px; }
+.bar-poses svg { display: block; width: 100%; max-height: 15rem; }

@@ -19,7 +19,7 @@ export async function profile(state, revision) {
     tx.onabort = () => reject(tx.error || new Error('Could not save your profile.'));
     request.onsuccess = () => {
       result = request.result ?? { revision: 0, state: {
-        workouts: [], stats: [], draft: null, equipment: Object.keys(gear), days: []
+        workouts: [], stats: [], draft: null, equipment: ['dumbbells', 'trx', 'handles'], days: []
       } };
       if (!state) return;
       if (revision !== result.revision) {

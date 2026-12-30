@@ -1,4 +1,4 @@
-export const gear = { dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles' };
+export const gear = { dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles', bar: 'Doorway pull-up bar' };
 
 export const exercises = {
   handles: ['Handle push-up', 'Push', 'handles', 'Brace your trunk and lower under control.'],
@@ -6,6 +6,10 @@ export const exercises = {
   incline: ['Incline push-up', 'Push', '', 'Use a stable raised surface and keep your hips in line.'],
   dive: ['Dive-bomber push-up', 'Push', '', 'Start with hips high and sweep forward slowly through a comfortable range.'],
   close: ['Close-grip push-up', 'Push', '', 'Place hands slightly inside shoulder width and keep elbows close.'],
+  pullUp: ['Pull-up', 'Pull', 'bar', 'Palms away. Pull your elbows down without swinging.'],
+  chinUp: ['Chin-up', 'Pull', 'bar', 'Palms facing you. Keep your elbows near your sides.'],
+  scapPull: ['Scapular pull-up', 'Pull', 'bar', 'Keep your elbows straight and move only through your shoulders.'],
+  kneeRaise: ['Hanging knee raise', 'Abs', 'bar', 'Curl your pelvis toward your ribs without swinging.'],
   trxRow: ['TRX row', 'Pull', 'trx', 'Keep your body straight and pull the handles toward your ribs.'],
   dbRow: ['One-arm dumbbell row', 'Pull', 'dumbbells', 'Pull toward your hip. Log reps per side and load per dumbbell.', 'each'],
   prone: ['Prone W raise', 'Pull', '', 'Lie face down and lift bent arms slightly while drawing your shoulder blades together.'],

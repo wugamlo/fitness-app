@@ -3,9 +3,9 @@ import { exercises, available } from './plans.js';
 export const sports = { run: 'Running', swim: 'Swimming' };
 export const groups = {
   Chest: ['handles', 'classic', 'incline', 'close'],
-  Back: ['trxRow', 'dbRow', 'prone', 'scap'],
+  Back: ['trxRow', 'dbRow', 'prone', 'scap', 'pullUp', 'chinUp', 'scapPull'],
   Legs: ['split', 'hinge', 'bridge', 'lunge'],
-  Core: ['bug', 'side', 'crunch'],
+  Core: ['bug', 'side', 'crunch', 'kneeRaise'],
   Arms: ['curl', 'trxCurl'],
   Shoulders: ['lateral', 'dive']
 };
