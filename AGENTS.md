@@ -7,8 +7,17 @@ Home Strength is a local, single-profile workout planner. Keep the workflow usab
 - `server.js` serves the UI and the revisioned SQLite profile API.
 - `public/app.js` renders the UI, starts workouts, logs sets, and manages workout templates.
 - `public/plans.js` defines the exercises and default 15- and 30-minute sessions.
-- `public/guides.js` and `public/poses/` provide exercise instructions and offline illustrations.
+- `public/guides.js` and `public/poses.js` provide exercise instructions and offline illustrations.
 - `public/style.css` defines the dark theme and responsive layout.
+
+## Exercise illustrations
+
+- Give every exercise ID in `public/plans.js` two inline SVG figures in `public/poses.js`. Show the starting position and the key movement or hold. Match the steps in `public/guides.js`. Keep both figures available offline through the cached module.
+- Use the squat and plank entries in `frames` as examples. Reuse `drawFrame` and its 180 × 125 viewBox for standard poses. For taller equipment or a different perspective, follow the bar or expander helpers and use the same scale and camera angle across the pair.
+- Use theme variables. Draw the torso in `--accent`, the head and near limbs in `--ink`, and equipment, far limbs and the floor in `--muted`. Use a circular head, rounded strokes and a plain background. At the standard scale, use a head radius of 11 and stroke widths of 14 for the torso, 9 for legs and 7 for arms.
+- Choose the view that shows the important joint or grip. Keep fixed supports and planted hands or feet in place. Show where the body contacts the equipment. Omit the floor line for overhead views.
+- Give each figure a short action caption and each SVG `role="img"` with an accessible name including the exercise and phase. Avoid text inside the drawing.
+- Check both frames at phone width in Exercises and during a workout. Select All equipment, confirm two figures per exercise, and reload offline. Inspect for clipping, overlapping limbs, unclear grips and captions that obscure the movement.
 
 ## State and compatibility
 

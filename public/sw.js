@@ -3,8 +3,7 @@ const version = prefix + 'local-build';
 const files = [
   './', 'index.html', 'app.js', 'storage.js', 'activity.js', 'plans.js', 'guides.js',
   'style.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-  ...'bridge bug classic close crunch curl dbRow dive handles hinge incline lateral lunge prone scap side split trxCurl trxRow'
-    .split(' ').flatMap(id => [0, 1].map(n => 'poses/' + id + '-' + n + '.webp'))
+  'poses.js'
 ];
 
 self.addEventListener('install', event => {
