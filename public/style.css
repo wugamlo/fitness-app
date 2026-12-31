@@ -211,3 +211,33 @@ small.equipment { display: block; margin-top: .15rem; font-size: .76rem; font-we
 .library-filters { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .6rem; }
 .library-filters select { margin-top: .3rem; }
 @media (max-width: 420px) { .library-filters { grid-template-columns: 1fr; } }
+
+.activity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem 3.25rem;
+  grid-template-areas: "title title time" "detail actions actions";
+  align-items: center;
+  column-gap: .5rem;
+  font-size: .9rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.activity-row strong { grid-area: title; color: var(--ink); font-size: 1rem; font-weight: 650; }
+.activity-row time { grid-area: time; justify-self: end; }
+.activity-detail { grid-area: detail; text-wrap: balance; }
+.activity-actions { grid-area: actions; display: flex; justify-content: end; gap: .5rem; }
+.activity-actions button.link {
+  min-height: 44px;
+  min-width: 44px;
+  padding: .25rem;
+  font: inherit;
+  font-weight: 600;
+}
+@media (min-width: 640px) {
+  .activity-row {
+    grid-template-columns: 4rem minmax(0, 1.5fr) minmax(0, 1fr) 9rem;
+    grid-template-areas: "time title detail actions";
+  }
+  .activity-row time { justify-self: start; }
+}

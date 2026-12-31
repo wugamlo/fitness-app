@@ -189,7 +189,17 @@ function trainView() {
     const title = log.sport ? sports[log.sport] : workoutTitle(log);
     const detail = log.sport ? distanceLabel(log.sport, log.distance) + ' · ' + clock(log.duration)
       : log.quick ? formatSet(item.exercise, item.sets[0]) : setLabel(setCount(log)) + ' · ' + clock(log.duration);
-    return `<li><small>${escape(log.time)}</small> <strong>${escape(title)}</strong><br>${detail} ${log.quick ? `<button class="link" data-action="repeat" data-value="${state.workouts.indexOf(log)}">Repeat set</button> · ` : ''}${editButton(log.sport ? 'cardio' : 'workouts', (log.sport ? state.cardio : state.workouts).indexOf(log))}</li>`;
+    const key = log.sport ? 'cardio' : 'workouts';
+    const index = state[key].indexOf(log);
+    return `<li class="activity-row">
+      <strong>${escape(title)}</strong>
+      <time>${escape(log.time)}</time>
+      <span class="activity-detail">${detail.replaceAll(' kg', '&nbsp;kg')}</span>
+      <div class="activity-actions">
+        ${log.quick ? `<button class="link" data-action="repeat" data-value="${index}">Repeat set</button>` : ''}
+        ${editButton(key, index)}
+      </div>
+    </li>`;
   });
   renderedDay = day();
   return `<section class="hero daily"><div class="row"><h1 id="greeting">${escape(greeting())}</h1><span class="label">${dateLabel(day())}</span></div>
