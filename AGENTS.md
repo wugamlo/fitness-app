@@ -30,3 +30,7 @@ Home Strength is a local, single-profile workout planner. Keep the workflow usab
 ## Verification
 
 Run the app on Node.js 24 or later with `npm start`. Check JavaScript syntax with `node --check` and whitespace with `git diff --check`. For changes to workout templates, verify at phone width that you can edit both lengths independently, reload, preview and start the correct version, and log a set. Check the custom workout builder and rotation when modifying the shared editor or start flow.
+
+## Deployment
+
+Deploy every completed app change immediately after verification, without waiting for a separate request. Commit the changes and push to `main` to trigger GitHub Pages. Confirm the deployment succeeded and verify the new build at https://wugamlo.github.io/fitness-app/ before reporting completion. Include the live link and build number in the reply.

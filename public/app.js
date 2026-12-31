@@ -309,13 +309,22 @@ function overview(week) {
     <span><b>${[...days].filter(d => d >= monday && d <= day()).length}</b>Active days</span>
     <span><b>${week.strength.sets}</b>Sets</span><span><b>${Math.round(cardioTotals(week.cardio).duration / 60)}</b>Cardio min</span></div></section>
     <section class="card"><h2>Last 12 weeks</h2>
-    <div class="calendar">${dates.map(date => `<button data-action="day" data-id="${date}" class="${days.has(date) ? 'done' : ''}"
-      aria-label="${date} ${days.has(date) ? 'active' : 'rest'}" title="${date}"></button>`).join('')}</div>
-    <div class="row"><small>${dateLabel(dates[0])}</small><small>Today</small></div>
+    <div class="calendar">
+      ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(label => `<small>${label}</small>`).join('')}
+      ${'<span></span>'.repeat((new Date(dates[0] + 'T12:00:00').getDay() + 6) % 7)}
+      ${dates.map((date, i) => {
+        const active = days.has(date);
+        const month = !i || date.endsWith('-01') ? new Date(date + 'T12:00:00').toLocaleString('en', { month: 'short' }) : '';
+        return `<button data-action="day" data-id="${date}" class="${active ? 'done' : ''}"
+          ${i === dates.length - 1 ? 'aria-current="date"' : ''}
+          aria-label="${date} ${active ? 'active' : 'rest'}" title="${date}">${month && `<span>${month}</span>`}${Number(date.slice(-2))}</button>`;
+      }).join('')}</div>
+    <div class="row"><small class="active-key">Active</small><small>Today · ${dateLabel(dates.at(-1))}</small></div>
     <small>Tap a day to see its entries.</small></section>
     ${goals.length ? `<section class="card"><h2>Weekly goals</h2>${bars(goals)}<small>Strength counts sets up to each muscle group’s target.</small></section>` : ''}
     <section class="card"><h2>Latest measurements</h2>${Object.keys(measurements).map(key => measurement(key, readings(key).slice(-2))).join('')}
-    <small>Change since previous reading · pp = percentage points</small></section>`;
+    <small>Change since previous reading · pp = percentage points</small>
+    <button class="link" data-action="panel" data-id="Body">View charts and trends →</button></section>`;
 }
 
 function strengthView({ strength, balance }) {
@@ -391,32 +400,66 @@ function composition(from) {
     : '<small>Record weight and body fat on the same day to see mass estimates.</small>'}</section>`;
 }
 
+const dayNumber = date => Date.parse(date) / 86400000;
+
+function changes(points, key) {
+  const end = dayNumber(points.at(-1).date);
+  const average = rows => rows.reduce((sum, p) => sum + p[key], 0) / rows.length;
+  return [7, 30].map(days => {
+    const recent = points.filter(p => end - dayNumber(p.date) < days * 2);
+    const current = recent.filter(p => end - dayNumber(p.date) < days);
+    const previous = recent.slice(0, recent.length - current.length);
+    const delta = previous.length ? Number((average(current) - average(previous)).toFixed(1)) : null;
+    const value = delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta}${key === 'weight' ? ' kg' : ' pp'}`;
+    return `<div><small>${days === 7 ? 'Weekly' : 'Monthly'} · ${days} days</small><strong>${value}</strong></div>`;
+  }).join('');
+}
+
+function bodyChart(key, from) {
+  const history = readings(key);
+  const points = history.filter(p => p.date >= from);
+  if (!points.length) return `<section class="card">${measurement(key, points)}<small>${history.length ? 'Try a longer period.' : 'Log a measurement to get started.'}</small></section>`;
+  const unit = key === 'weight' ? ' kg' : '%';
+  const values = points.map(p => p[key]);
+  const start = dayNumber(points[0].date);
+  const times = points.map(p => dayNumber(p.date) - start);
+  const span = times.at(-1);
+  // Least-squares fit uses elapsed days so irregularly spaced readings retain their dates.
+  const mean = data => data.reduce((sum, n) => sum + n, 0) / data.length;
+  const center = mean(times);
+  const level = values.every(value => value === values[0]) ? values[0] : mean(values);
+  const slope = points.length >= 3 && span > 0
+    ? mean(times.map((t, i) => (t - center) * (values[i] - level))) / mean(times.map(t => (t - center) ** 2))
+    : null;
+  const first = level - center * (slope ?? 0);
+  const last = level + (span - center) * (slope ?? 0);
+  const min = Math.min(...values, first, last);
+  const max = Math.max(...values, first, last);
+  const y = value => max === min ? 60 : 108 - 96 * (value - min) / (max - min);
+  const coords = times.map((t, i) => [span ? 46 + 264 * t / span : 178, y(values[i])]);
+  return `<section class="card">${measurement(key, points)}
+    <div class="changes">${changes(history, key)}</div>
+    <svg class="trend" viewBox="0 0 320 120" role="img" aria-label="${measurements[key]} · ${points.length} readings">
+      ${[...new Set([max, min])].map(value => `<text x="0" y="${y(value) + 4}">${value.toFixed(1)}</text><path d="M46 ${y(value)}H310"/>`).join('')}
+      <polyline points="${coords.join(' ')}"/>
+      ${slope === null ? '' : `<line x1="46" y1="${y(first)}" x2="310" y2="${y(last)}"/>`}
+      ${coords.map(([x, cy], i) => `<circle cx="${x}" cy="${cy}" r="3" data-point="${points[i].date} · ${values[i]}${unit}"/>`).join('')}
+    </svg>
+    <div class="row"><small>${points[0].date}</small>${span ? `<small>${points.at(-1).date}</small>` : ''}</div>
+    <small>${slope === null ? 'Trend appears with 3 readings in this period.' : 'Dashed line · linear trend over this period'}</small>
+    <output aria-live="polite">Tap the chart for a reading.</output>
+    <details><summary>${points.length} reading${points.length === 1 ? '' : 's'}</summary>${points.reverse().map(p => `<p>${p.date} · ${p[key]}${unit}</p>`).join('')}</details></section>`;
+}
+
 function bodyView() {
   const ranges = { '4 weeks': day(-27), '3 months': day(-89), '1 year': day(-364), All: '' };
   return `<section>${selector('period', Object.keys(ranges), period)}</section>
-    ${composition(ranges[period])}
-    ${Object.keys(measurements).map(key => {
-      const points = readings(key, ranges[period]);
-      const summary = measurement(key, points);
-      if (points.length < 2) return `<section class="card">${summary}<small>Two readings in this period will show a trend.</small></section>`;
-      const values = points.map(p => p[key]);
-      const min = Math.min(...values);
-      const max = Math.max(...values);
-      const start = Date.parse(points[0].date);
-      const span = Date.parse(points.at(-1).date) - start;
-      const coords = points.map(p => [46 + 264 * (Date.parse(p.date) - start) / span,
-        max === min ? 60 : 108 - 96 * (p[key] - min) / (max - min)]);
-      return `<section class="card">${summary}
-        <svg class="trend" viewBox="0 0 320 120" aria-label="${measurements[key]} trend">
-        ${[...new Set([max, min])].map(value => {
-          const y = max === min ? 60 : value === max ? 12 : 108;
-          return `<text x="0" y="${y + 4}">${value}</text><path d="M46 ${y}H310"/>`;
-        }).join('')}
-        <polyline points="${coords.join(' ')}"/>
-        ${coords.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="4" data-point="${points[i].date} · ${values[i]}${key === 'weight' ? ' kg' : '%'}"><title>${points[i].date} · ${values[i]}</title></circle>`).join('')}</svg>
-        <div class="row"><small>${points[0].date}</small><small>${points.at(-1).date}</small></div>
-        <output></output><details><summary>${points.length} readings</summary>${points.reverse().map(p => `<p>${p.date} · ${p[key]}${key === 'weight' ? ' kg' : '%'}</p>`).join('')}</details></section>`;
-    }).join('')}<p class="muted">Change from first to last reading · pp = percentage points</p>`;
+    <details><summary>How changes are calculated</summary>
+      <p>The change beside each measurement compares the first and last readings in the chart. Body fat changes use percentage points (pp).</p>
+      <p>Weekly and monthly changes compare averages for the last 7 or 30 days with the preceding 7 or 30 days. They end on the latest reading and can include readings outside the chart. We skip missing days. A dash means the earlier period has no readings.</p>
+    </details>
+    ${Object.keys(measurements).map(key => bodyChart(key, ranges[period])).join('')}
+    ${composition(ranges[period])}`;
 }
 
 function progressView() {
@@ -914,8 +957,14 @@ app.addEventListener('submit', event => {
   }
 });
 app.addEventListener('click', event => {
-  if (event.target.matches('.trend circle')) {
-    event.target.closest('section').querySelector('output').textContent = event.target.dataset.point;
+  const chart = event.target.closest('.trend');
+  if (chart) {
+    const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(chart.getScreenCTM().inverse()).x;
+    const distance = point => Math.abs(point.cx.baseVal.value - x);
+    const nearest = [...chart.querySelectorAll('circle')].reduce((a, b) => distance(a) <= distance(b) ? a : b);
+    chart.querySelector('.selected')?.classList.remove('selected');
+    nearest.classList.add('selected');
+    chart.closest('section').querySelector('output').textContent = nearest.dataset.point;
     return;
   }
   const button = event.target.closest('button[data-action]');
@@ -926,7 +975,10 @@ app.addEventListener('click', event => {
   if (action === 'day') return openSheet(id, historyView(null, id));
   if (action === 'check-update') return checkUpdate();
   if (['panel', 'sport', 'period'].includes(action)) {
-    if (action === 'panel') panel = id;
+    if (action === 'panel') {
+      panel = id;
+      if (button.classList.contains('link')) window.scrollTo(0, 0);
+    }
     if (action === 'sport') sportFilter = Object.keys(sports).find(key => sports[key] === id);
     if (action === 'period') period = id;
     render();
