@@ -100,6 +100,10 @@ const handles = 'M114 113V99H137V113';
 
 // Caption, head x/y, torso, legs, arms, optional far limbs, equipment and weights.
 const frames = {
+  dancing: [
+    ['Find the beat', 82, 16, 'M82 34V66', 'M82 66L72 88L76 111H68M82 66L92 88L88 111H96', 'M82 34L61 51L49 37M82 34L103 51L115 37'],
+    ['Step to the side', 108, 19, 'M104 37L97 69', 'M97 69L83 88L76 111H68M97 69L117 87L119 111H127', 'M104 37L79 48L59 42M104 37L126 39L141 19']
+  ],
   classic: [pushStart, pushLow],
   handles: [
     ['Grip handles', 140, 38, 'M124 45L78 70', 'M78 70L22 100V111', 'M124 45V99', '', handles],

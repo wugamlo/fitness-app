@@ -1,6 +1,7 @@
 export const gear = { chair: 'Chair', dumbbells: 'Dumbbells', trx: 'Door-mounted TRX', handles: 'Push-up handles', bar: 'Doorway pull-up bar', expander: 'Upper body expander' };
 
 export const exercises = {
+  dancing: ['Dancing', 'Cardio', '', 'Move to the beat in any style. Log your dancing time in minutes.', 'minutes'],
   squat: ['Squat', 'Legs', '', 'Keep your heels down and knees tracking over your toes.'],
   chairDip: ['Chair triceps dip', 'Extra', 'chair', 'Use a sturdy chair braced against a wall. Keep your hips close to the seat.'],
   plank: ['Plank', 'Abs', '', 'Hold a straight line from head to heels. Log total seconds.', 'seconds'],

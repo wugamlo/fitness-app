@@ -19,6 +19,7 @@ export function day(offset = 0) {
 
 export function totals(logs) {
   let reps = 0;
+  let cardioMinutes = 0;
   let sets = 0;
   const counts = {};
   for (const log of logs) {
@@ -27,11 +28,13 @@ export function totals(logs) {
         if (!set) continue;
         sets++;
         counts[item.exercise] = (counts[item.exercise] || 0) + 1;
-        if (exercises[item.exercise][4] !== 'seconds') reps += set.amount;
+        const mode = exercises[item.exercise][4];
+        if (mode === 'minutes') cardioMinutes += set.amount;
+        else if (mode !== 'seconds') reps += set.amount;
       }
     }
   }
-  return { reps, sets, counts };
+  return { reps, sets, counts, cardioMinutes };
 }
 
 export function weekly(state) {

@@ -13,6 +13,11 @@ function barGuide(grip, movement, release) {
 }
 
 export const guides = {
+  dancing: [
+    'Clear space to move. Start with your feet close together and knees soft.',
+    'Step to one side on the beat and swing your arms. Tap the other foot beside it.',
+    'Repeat in the opposite direction or switch to your own moves.'
+  ],
   squat: [
     'Stand with feet about shoulder-width apart and toes turned slightly out.',
     'Bend your knees and hips together. Sit back and down as far as you comfortably can with both heels planted.',
