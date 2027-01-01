@@ -451,11 +451,33 @@ function bodyChart(key, from) {
     <details><summary>${points.length} reading${points.length === 1 ? '' : 's'}</summary>${points.reverse().map(p => `<p>${p.date} · ${p[key]}${unit}</p>`).join('')}</details></section>`;
 }
 
+function bodyGoals() {
+  const baseline = '2027-01-01';
+  const metrics = Object.keys(measurements).map(key => {
+    const points = readings(key, baseline);
+    const start = points[0]?.date === baseline ? points[0][key] : null;
+    const latest = points.at(-1);
+    const weight = key === 'weight';
+    const unit = weight ? ' kg' : '%';
+    const change = start == null ? null : Number((latest[key] - start).toFixed(1));
+    return `<div>
+      <b>${weight ? 'Weight' : 'Body fat'}</b>
+      <strong>${change == null ? '—' : `${change > 0 ? '+' : ''}${change.toFixed(1)}${weight ? unit : ' pp'}`}</strong>
+      <p>${start == null ? 'No Jan 1 reading' : `Start · ${start}${unit}`}</p>
+      ${latest ? `<p>Latest · ${latest[key]}${unit}</p><small>${latest.date}</small>` : ''}
+    </div>`;
+  });
+  return `<section class="hero"><h2>Since 1 January 2027</h2>
+    <div class="metrics body-goals">${metrics.join('')}</div>
+    <small>Body fat changes are in percentage points (pp).</small></section>`;
+}
+
 function bodyView() {
   const ranges = { '4 weeks': day(-27), '3 months': day(-89), '1 year': day(-364), All: '' };
-  return `<section>${selector('period', Object.keys(ranges), period)}</section>
+  return `${bodyGoals()}
+    <section>${selector('period', Object.keys(ranges), period)}</section>
     <details><summary>How changes are calculated</summary>
-      <p>The change beside each measurement compares the first and last readings in the chart. Body fat changes use percentage points (pp).</p>
+      <p>The chart range only affects the sections below. The change beside each chart measurement compares the first and last readings in the chart. Body fat changes use percentage points (pp).</p>
       <p>Weekly and monthly changes compare averages for the last 7 or 30 days with the preceding 7 or 30 days. They end on the latest reading and can include readings outside the chart. We skip missing days. A dash means the earlier period has no readings.</p>
     </details>
     ${Object.keys(measurements).map(key => bodyChart(key, ranges[period])).join('')}

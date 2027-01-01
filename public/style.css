@@ -250,3 +250,5 @@ small.equipment { display: block; margin-top: .15rem; font-size: .76rem; font-we
 .trend { cursor: crosshair; }
 .trend line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 4; }
 .trend circle.selected { stroke: var(--ink); stroke-width: 3; }
+.body-goals { gap: .6rem; }
+.body-goals > div { flex: 1 1 7rem; }
