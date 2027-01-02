@@ -58,8 +58,8 @@ export function parseBackup(text) {
     if (format === 'home-strength-v1' && validPersonal(s.personal) && s.workouts.every(log => workout(log) && Number.isFinite(log.duration)) &&
         s.stats.every(stat => dated(stat) && ['weight', 'bodyFat'].every(key => stat[key] === undefined || positive(stat[key]))) &&
         s.equipment.every(id => Object.hasOwn(gear, id)) && (s.favourites ?? []).every(exercise) &&
-        (s.cardio ?? []).every(e => dated(e) && ['swim', 'run'].includes(e.sport) &&
-          positive(e.duration) && positive(e.distance) && Number.isFinite(e.pool) && Number.isFinite(e.bpm)) &&
+        (s.cardio ?? []).every(e => dated(e) && positive(e.duration) &&
+          (e.sport === 'dancing' ? e.distance === 0 : ['swim', 'run'].includes(e.sport) && positive(e.distance)) && Number.isFinite(e.pool) && Number.isFinite(e.bpm)) &&
         (s.templates ?? []).every(t => typeof t.id === 'string' && typeof t.title === 'string' &&
           positive(t.minutes) && routine(t.items)) &&
         Object.values(s.planVariants ?? {}).every(lengths => Object.values(lengths).every(routine)) &&

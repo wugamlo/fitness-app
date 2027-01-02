@@ -1,6 +1,6 @@
 import { poseView } from './poses.js';
 import { profile, parseBackup } from './storage.js';
-import { day, groups, sports, totals, weekly, cardioTotals } from './activity.js';
+import { day, groups, sports, totals, weekly, cardioEntries, cardioTotals } from './activity.js';
 import { available, exercises, gear, plans, routine } from './plans.js';
 import { demos, guides } from './guides.js';
 
@@ -95,7 +95,7 @@ function extraExercise(draft, equipment) {
 const timeNow = () => new Date().toTimeString().slice(0, 5);
 const distanceLabel = (sport, metres) => sport === 'run' ? metres / 1000 + ' km' : metres + ' m';
 const byTime = (a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''));
-const eligible = () => Object.keys(exercises).filter(id => available(id, state.equipment));
+const eligible = () => Object.keys(exercises).filter(id => id !== 'dancing' && available(id, state.equipment));
 const favourites = () => (state.favourites ?? ['handles', 'trxRow', 'split', 'curl', 'side', 'classic', 'bridge', 'bug']
   .filter(id => available(id, state.equipment)).slice(0, 5)).filter(id => eligible().includes(id));
 const quickButton = (id, label = exercises[id][0]) => `<button class="secondary" data-action="quick" data-id="${id}">${label}</button>`;
@@ -180,14 +180,17 @@ function backupReminder() {
 function trainView() {
   const logs = state.workouts.filter(log => log.date === day());
   const cardio = (state.cardio || []).filter(log => log.date === day());
-  const { sets, reps, cardioMinutes } = totals(logs);
+  const { sets, reps } = totals(logs);
+  const todayCardio = cardioEntries(state).filter(log => log.date === day());
+  const measured = state.stats.some(entry => entry.date === day());
   const { picks } = weekly(state);
   const pending = picks.filter(row => row.count < row.goal);
   const pick = pending.length ? pending[suggestion % pending.length] : null;
   const activity = [...logs, ...cardio].sort(byTime).map(log => {
     const item = log.items?.[0];
     const title = log.sport ? sports[log.sport] : workoutTitle(log);
-    const detail = log.sport ? distanceLabel(log.sport, log.distance) + ' · ' + clock(log.duration)
+    const detail = log.sport === 'dancing' ? cardioSummary(log.sport, log)
+      : log.sport ? distanceLabel(log.sport, log.distance) + ' · ' + clock(log.duration)
       : log.quick ? formatSet(item.exercise, item.sets[0]) : setLabel(setCount(log)) + ' · ' + clock(log.duration);
     const key = log.sport ? 'cardio' : 'workouts';
     const index = state[key].indexOf(log);
@@ -196,24 +199,30 @@ function trainView() {
       <time>${escape(log.time)}</time>
       <span class="activity-detail">${detail.replaceAll(' kg', '&nbsp;kg')}</span>
       <div class="activity-actions">
-        ${log.quick ? `<button class="link" data-action="repeat" data-value="${index}">Repeat set</button>` : ''}
+        ${log.quick && item.exercise !== 'dancing' ? `<button class="link" data-action="repeat" data-value="${index}">Repeat set</button>` : ''}
         ${editButton(key, index)}
       </div>
     </li>`;
   });
   renderedDay = day();
   return `<section class="hero daily"><div class="row"><h1 id="greeting">${escape(greeting())}</h1><span class="label">${dateLabel(day())}</span></div>
-    <div class="summary"><span><b>${sets}</b> sets</span><span><b>${reps}</b> reps</span><span><b>${cardioMinutes + Math.round(cardioTotals(cardio).duration / 60)}</b> min cardio</span></div>${weekStrip()}</section>
+    <div class="summary"><span><b>${sets}</b> sets</span><span><b>${reps}</b> reps</span><span><b>${Math.round(cardioTotals(todayCardio).duration / 60)}</b> min cardio</span></div>${weekStrip()}</section>
+    <button class="weigh" data-action="weigh">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5"/><path d="M6 8Q12 3 18 8M12 11l3-4"/><circle cx="12" cy="11" r="1"/>
+      </svg>
+      <span>Log weight or body fat${measured ? '<small>Saved today</small>' : ''}</span>
+      <span aria-hidden="true">›</span>
+    </button>
     ${state.draft ? '<p class="actions"><a class="button" href="#active">Resume workout →</a></p>' : ''}
     <section class="card quick"><div class="row"><h2>Quick log</h2><button class="link" data-action="favourites">Edit favourites</button></div>
     <div class="tiles">${favourites().map(id => dailyButton(id, logs)).join('')}<button data-action="more">+ More</button></div>
     <div class="tiles sports">${Object.entries(sports).map(([id, name]) => `<button data-action="cardio" data-id="${id}">${name}</button>`).join('')}</div>
-    <div class="row"><button class="link" data-action="weigh">+ Log weight or body fat</button>
-    <button class="link" data-action="quick-rest">Rest 60s</button></div></section>
+    <button class="link" data-action="quick-rest">Rest 60s</button></section>
     ${pick ? `<section class="card"><small>Weekly balance · ${pick.name} · ${pick.count}/${pick.goal} sets</small>
       <h2>Got a minute?</h2><div class="actions">${quickButton(pick.exercise)}${pending.length > 1 ? '<button class="link" data-action="another">Another idea</button>' : ''}</div></section>` : ''}
     ${backupReminder()}
-    <section class="card"><h2>Today’s activity</h2><ul class="clean">${activity.join('') || '<li>Log your first set, run or swim above.</li>'}</ul></section>
+    <section class="card"><h2>Today’s activity</h2><ul class="clean">${activity.join('') || '<li>Log a set or cardio session above.</li>'}</ul></section>
     `;
 }
 
@@ -243,7 +252,7 @@ function cardioForm(id) {
   const swim = id === 'swim';
   const last = state.cardio?.find(entry => entry.sport === id);
   openSheet(sports[id], `<form data-form="cardio" data-id="${id}">
-    <label>Distance (${swim ? 'm' : 'km'})<input name="distance" type="number" inputmode="decimal" step="${swim ? 1 : .001}" min="${swim ? 1 : .001}" max="${swim ? 500000 : 500}" required value="${last ? last.distance / (swim ? 1 : 1000) : ''}"></label>
+    ${id === 'dancing' ? '' : `<label>Distance (${swim ? 'm' : 'km'})<input name="distance" type="number" inputmode="decimal" step="${swim ? 1 : .001}" min="${swim ? 1 : .001}" max="${swim ? 500000 : 500}" required value="${last ? last.distance / (swim ? 1 : 1000) : ''}"></label>`}
     ${swim ? `<details><summary>Calculate from pool lengths</summary><div class="tiles">
     <label>Pool (m)<input name="pool" type="number" inputmode="decimal" min="1" step="any" value="${last?.pool || 25}"></label>
     <label>Lengths<input name="lengths" type="number" min="1" inputmode="numeric"></label></div></details>` : ''}
@@ -253,10 +262,11 @@ function cardioForm(id) {
     <label>Time<input type="time" name="time" value="${timeNow()}" required></label></div>
     <details><summary>Heart rate &amp; notes</summary><label>Average bpm<input type="number" inputmode="numeric" min="1" max="300" name="bpm"></label>
     <label>Notes<input name="notes" maxlength="300"></label></details>
-    <button>Log ${swim ? 'swim' : 'run'}</button></form>`);
+    <button>Log ${id === 'dancing' ? 'dancing' : id}</button></form>`);
 }
 
 function cardioSummary(sport, entry) {
+  if (sport === 'dancing') return entry.duration % 60 ? clock(entry.duration) : entry.duration / 60 + ' min';
   const pace = Math.round(entry.duration * (sport === 'run' ? 1000 : 100) / entry.distance);
   return `${distanceLabel(sport, entry.distance)} · ${clock(entry.duration)} · ${clock(pace)} /${sport === 'run' ? 'km' : '100 m'}`;
 }
@@ -307,7 +317,7 @@ function overview(week) {
     goal: enabled.reduce((n, r) => n + r.goal, 0) });
   return `<section class="hero daily"><h2>This week</h2><div class="summary">
     <span><b>${[...days].filter(d => d >= monday && d <= day()).length}</b>Active days</span>
-    <span><b>${week.strength.sets}</b>Sets</span><span><b>${week.strength.cardioMinutes + Math.round(cardioTotals(week.cardio).duration / 60)}</b>Cardio min</span></div></section>
+    <span><b>${week.strength.sets}</b>Sets</span><span><b>${Math.round(cardioTotals(week.cardio).duration / 60)}</b>Cardio min</span></div></section>
     <section class="card"><h2>Last 12 weeks</h2>
     <div class="calendar">
       ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(label => `<small>${label}</small>`).join('')}
@@ -343,14 +353,23 @@ function strengthView({ strength, balance }) {
 
 function cardioView({ cardio }) {
   const id = sportFilter;
-  const entries = (state.cardio || []).filter(entry => entry.sport === id);
+  const entries = cardioEntries(state).filter(entry => entry.sport === id).sort(byTime);
   const recent = cardio.filter(entry => entry.sport === id);
   const week = cardioTotals(recent);
-  const fastest = entries.slice().sort((a, b) => a.duration / a.distance - b.duration / b.distance)[0];
+  let records = '';
+  if (entries.length) {
+    if (id === 'dancing') {
+      const longest = entries.reduce((a, b) => a.duration > b.duration ? a : b);
+      records = `<p>Longest · ${cardioSummary(id, longest)}</p>`;
+    } else {
+      const fastest = entries.reduce((a, b) => a.duration / a.distance < b.duration / b.distance ? a : b);
+      records = `<p>Longest · ${distanceLabel(id, Math.max(...entries.map(e => e.distance)))}</p>
+        <p>Fastest average pace<br>${cardioSummary(id, fastest)}</p>`;
+    }
+  }
   return `<section class="card">${selector('sport', Object.values(sports), sports[id])}
-    <h2>This week</h2><p>${recent.length ? cardioSummary(id, week) + ' · ' + recent.length + ' sessions' : 'No sessions yet this week.'}</p>
-    ${fastest ? `<h2>Personal records</h2><p>Longest · ${distanceLabel(id, Math.max(...entries.map(e => e.distance)))}</p>
-    <p>Fastest average pace<br>${cardioSummary(id, fastest)}</p><h3>Recent sessions</h3>
+    <h2>This week</h2><p>${recent.length ? cardioSummary(id, week) + ' · ' + recent.length + (recent.length === 1 ? ' session' : ' sessions') : 'No sessions yet this week.'}</p>
+    ${records ? `<h2>Personal records</h2>${records}<h3>Recent sessions</h3>
     <ul class="clean">${entries.slice(0, 5).map(e => `<li>${dateLabel(e.date)} · ${cardioSummary(id, e)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
@@ -554,7 +573,7 @@ function workoutEditor() {
       <legend>Exercise ${index + 1}</legend>
       <div class="template-fields"><label>Movement<select name="exercise" required>
         <option value="">Choose an exercise</option>
-        ${options.map(([id, [name]]) => `<option value="${id}" ${item.exercise === id ? 'selected' : ''}>${name}${available(id, state.equipment) ? '' : ' · other equipment'}</option>`).join('')}
+        ${options.filter(([id]) => id !== 'dancing' || item.exercise === id).map(([id, [name]]) => `<option value="${id}" ${item.exercise === id ? 'selected' : ''}>${name}${available(id, state.equipment) ? '' : ' · other equipment'}</option>`).join('')}
       </select></label>
       <label>Sets<input name="count" type="number" inputmode="numeric" min="1" max="12" value="${escape(item.count)}" required></label></div>
       <div class="actions">
@@ -728,19 +747,18 @@ function libraryView() {
   const equipmentOptions = { available: 'My equipment', all: 'All equipment', bodyweight: 'Bodyweight', ...gear };
   const options = (entries, selected) => entries.map(([value, name]) =>
     `<option value="${value}" ${value === selected ? 'selected' : ''}>${name}</option>`).join('');
-  const libraryGroups = { ...groups, Cardio: ['dancing'] };
-  const areas = Object.keys(libraryGroups);
+  const areas = Object.keys(groups);
   const matches = Object.entries(exercises).filter(([id, entry]) => {
     const equipmentMatches = libraryFilter === 'available' ? available(id, state.equipment)
       : libraryFilter === 'all' || libraryFilter === (entry[2] || 'bodyweight');
-    return equipmentMatches && (targetFilter === 'all' || libraryGroups[targetFilter].includes(id));
+    return id !== 'dancing' && equipmentMatches && (targetFilter === 'all' || groups[targetFilter].includes(id));
   });
   return `<h1>Exercise library</h1>
     <section class="library-filters">
       <label>Equipment<select id="library-filter">${options(Object.entries(equipmentOptions), libraryFilter)}</select></label>
       <label>Target area<select id="target-filter">${options([['all', 'All areas'], ...areas.map(area => [area, area])], targetFilter)}</select></label>
     </section>
-    <section class="grid">${matches.map(([id, [name, , equipment, cue]]) => `<article class="card"><small>${areas.find(area => libraryGroups[area].includes(id))} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
+    <section class="grid">${matches.map(([id, [name, , equipment, cue]]) => `<article class="card"><small>${areas.find(area => groups[area].includes(id))} · ${gear[equipment] || 'Bodyweight'}</small><h2>${name}</h2>${poseView(id)}<p class="muted">${cue}</p>${guideView(id)}${quickButton(id, 'Log set')}
       <details><summary>Set history</summary>${state.workouts.flatMap(log => log.items.filter(item => item.exercise === id && item.sets.some(Boolean))
         .map(item => `<p>${dateLabel(log.date)} · ${item.sets.filter(Boolean).map(set => formatSet(id, set)).join(' · ')}</p>`)).join('') || 'No sets yet.'}</details></article>`).join('') || '<p>No exercises match both filters. Try All areas or All equipment.</p>'}</section>`;
 }
@@ -891,7 +909,7 @@ app.addEventListener('submit', event => {
       const entry = { sport, date, time, duration, distance, pool: Number(data.get('pool')),
         bpm: Number(data.get('bpm')), notes: data.get('notes') };
       if (form.dataset.key) return changeLog(form, entry);
-      return record('cardio', entry, sports[sport] + ' · ' + distanceLabel(sport, distance));
+      return record('cardio', entry, sports[sport] + ' · ' + (sport === 'dancing' ? cardioSummary(sport, entry) : distanceLabel(sport, distance)));
     }
     case 'plan-name': {
       const title = data.get('title').trim();

@@ -1,6 +1,6 @@
 import { exercises, available } from './plans.js';
 
-export const sports = { run: 'Running', swim: 'Swimming' };
+export const sports = { run: 'Running', swim: 'Swimming', dancing: 'Dancing' };
 export const groups = {
   Chest: ['staggered', 'handles', 'classic', 'incline', 'close', 'expChest'],
   Back: ['trxRow', 'dbRow', 'prone', 'scap', 'pullUp', 'chinUp', 'scapPull', 'expPull', 'expSeated', 'expRow'],
@@ -19,29 +19,40 @@ export function day(offset = 0) {
 
 export function totals(logs) {
   let reps = 0;
-  let cardioMinutes = 0;
+
   let sets = 0;
   const counts = {};
   for (const log of logs) {
     for (const item of log.items) {
       for (const set of item.sets) {
         if (!set) continue;
+        if (item.exercise === 'dancing') continue;
         sets++;
         counts[item.exercise] = (counts[item.exercise] || 0) + 1;
         const mode = exercises[item.exercise][4];
-        if (mode === 'minutes') cardioMinutes += set.amount;
-        else if (mode !== 'seconds') reps += set.amount;
+        if (mode !== 'seconds') reps += set.amount;
       }
     }
   }
-  return { reps, sets, counts, cardioMinutes };
+  return { reps, sets, counts };
+}
+
+// Read dance sets from older workouts without rewriting their editable snapshots.
+export function cardioEntries(state) {
+  const entries = [...(state.cardio || [])];
+  for (const { date, time, items } of state.workouts) {
+    const minutes = items.filter(item => item.exercise === 'dancing')
+      .reduce((sum, item) => sum + item.sets.reduce((n, set) => n + (set?.amount || 0), 0), 0);
+    if (minutes) entries.push({ sport: 'dancing', date, time, duration: minutes * 60, distance: 0 });
+  }
+  return entries;
 }
 
 export function weekly(state) {
   const monday = day(-((new Date().getDay() + 6) % 7));
   const recent = entry => entry.date >= monday && entry.date <= day();
   const strength = totals(state.workouts.filter(recent));
-  const cardio = (state.cardio || []).filter(recent);
+  const cardio = cardioEntries(state).filter(recent);
   const balance = Object.entries(groups).map(([name, ids]) => {
     const count = ids.reduce((n, id) => n + (strength.counts[id] || 0), 0);
     const goal = state.goals?.[name] ?? 4;

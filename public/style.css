@@ -131,7 +131,7 @@ details[open] > summary { margin-bottom: .65rem; }
 button.link { background: transparent; padding-inline: 0; border: 0; font-size: .9rem; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
 .tiles button { padding: .6rem .4rem; line-height: 1.25; min-height: 52px; }
-.sports { border-top: 1px solid var(--line); padding-top: .85rem; margin-top: .85rem; }
+.sports { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: clamp(.78rem, 3.8vw, 1rem); border-top: 1px solid var(--line); padding-top: .85rem; margin-top: .85rem; }
 .sports button { background: var(--accent-wash); color: var(--accent); border-color: #627847; }
 dialog { width: min(100% - 1rem, 26rem); padding: 1rem; border: 1px solid var(--line); border-radius: 1.2rem; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: #050805b8; }
@@ -252,3 +252,15 @@ small.equipment { display: block; margin-top: .15rem; font-size: .76rem; font-we
 .trend circle.selected { stroke: var(--ink); stroke-width: 3; }
 .body-goals { gap: .6rem; }
 .body-goals > div { flex: 1 1 7rem; }
+
+.weigh {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: .8rem;
+  margin-block: 1rem;
+  padding: .8rem 1rem;
+  text-align: left;
+}
+.weigh small { display: block; color: inherit; font-weight: 500; }
+.weigh span:last-child { margin-left: auto; font-size: 1.65rem; line-height: 1; }
